@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><title>Fenologirundan (Frescati & Bergianska)</title>
+<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Fenologirundan (Frescati & Bergianska)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   body { margin:0; font-family:Arial,sans-serif; }
@@ -14,6 +14,17 @@
   .btn-del { width:100%; margin-top:4px; border:1px solid #e53935; background:#ffebee; color:#c62828; }
   #print-area { display:none; }
   @media print { #topbar, #map { display:none !important; } #print-area { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; padding:10px; } .skylt { border:2px solid #1b5e20; padding:10px; text-align:center; } }
+
+  @media (max-width: 768px) {
+    #topbar { padding: 10px; gap: 8px; font-size: 16px; }
+    select, button, label { font-size: 15px !important; padding: 9px 12px !important; }
+    .pop { width: 275px !important; font-size: 15px !important; line-height: 1.4; }
+    .pop strong { font-size: 17px !important; }
+    .pop small { font-size: 14px !important; }
+    a.btn-main { font-size: 16px !important; padding: 12px !important; }
+    .btn-sub, .btn-del { font-size: 15px !important; padding: 10px !important; margin-top: 6px !important; }
+    .leaflet-popup-close-button { font-size: 24px !important; width: 32px !important; height: 32px !important; }
+  }
 </style></head><body>
 <div id="topbar">
   <div><strong>Fenologirundan (Frescati & Bergianska)</strong> (<span id="synliga">0</span> st)</div>
