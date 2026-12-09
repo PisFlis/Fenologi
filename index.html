@@ -1,5 +1,71 @@
 <!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Kombikarta Fenologi (Jobb + Privat)</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+let gpsWatch = null, gpsMarker = null, gpsCircle = null;
+function toggleGps() {
+  const b = document.getElementById("btnGps");
+  if (gpsWatch !== null) {
+    navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch = null;
+    if (gpsMarker) { map.removeLayer(gpsMarker); gpsMarker = null; }
+    if (gpsCircle) { map.removeLayer(gpsCircle); gpsCircle = null; }
+    b.classList.remove("aktiv", "akt");
+    b.innerText = "Var är jag?";
+    return;
+  }
+  if (!navigator.geolocation) return alert("Din webbläsare stöder inte GPS!");
+  b.classList.add("aktiv", "akt");
+  b.innerText = "Söker GPS...";
+  let forsta = true;
+  gpsWatch = navigator.geolocation.watchPosition(
+    pos => {
+      const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy;
+      if (!gpsMarker) {
+        gpsMarker = L.circleMarker([lat, lon], { radius: 8, color: "#fff", fillColor: "#2196f3", fillOpacity: 1, weight: 3 }).addTo(map);
+        gpsCircle = L.circle([lat, lon], { radius: acc, color: "#2196f3", fillOpacity: 0.12, weight: 1 }).addTo(map);
+      } else {
+        gpsMarker.setLatLng([lat, lon]);
+        gpsCircle.setLatLng([lat, lon]).setRadius(acc);
+      }
+      b.innerText = "GPS aktiv (" + Math.round(acc) + " m)";
+      if (forsta) { map.setView([lat, lon], 17); forsta = false; }
+    },
+    err => { alert("Kunde inte hämta GPS-position. Kontrollera att Platstjänster är påslaget i mobilen!"); toggleGps(); },
+    { enableHighAccuracy: true, maximumAge: 5000 }
+  );
+}
+
+let flyttId = null;
+let flyttadeKoord = sparad.flytt || {};
+punkter.forEach(p => {
+  if (flyttadeKoord[p.id]) {
+    p.lat = flyttadeKoord[p.id].lat;
+    p.lon = flyttadeKoord[p.id].lon;
+    p.lank = byggLank(p.plats, p.art, p.lat, p.lon);
+    p.arFlyttad = true;
+  }
+});
+
+function startaFlytt(id) {
+  flyttId = id;
+  map.closePopup();
+  alert("Peka nu på kartan (gärna i Satellit-läge) där trädet står!");
+}
+
+map.on("click", function(e) {
+  if (!flyttId) return;
+  const p = punkter.find(x => String(x.id) === String(flyttId));
+  flyttId = null;
+  if (!p) return;
+  p.lat = Number(e.latlng.lat.toFixed(6));
+  p.lon = Number(e.latlng.lng.toFixed(6));
+  p.lank = byggLank(p.plats, p.art, p.lat, p.lon);
+  p.qr = "";
+  p.arFlyttad = true;
+  flyttadeKoord[p.id] = { lat: p.lat, lon: p.lon };
+  localStorage.setItem(storageKey, JSON.stringify({ klara: Array.from(klara), nya: punkter.filter(x => x.arNy), foton: egnafoton, flytt: flyttadeKoord }));
+  uppdateraKarta();
+});
+</script><script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   body { margin:0; font-family:Arial,sans-serif; }
   #topbar { background:#1b4332; color:#fff; padding:8px 14px; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; }
@@ -43,7 +109,7 @@
     <button onclick="map.setView([59.369,18.055],15)">Frescati</button>
     <button onclick="map.setView([59.333,18.000],13)">Stockholm</button>
     <button onclick="map.setView([60.160,17.508],14)">Mälbo</button>
-    <button onclick="visaAlla()">Visa alla</button>
+    <button id="btnGps" onclick="toggleGps()">Var är jag?</button><button onclick="visaAlla()">Visa alla</button>
     <button onclick="skrivUt()">Skyltar (<span id="valCount">0</span>)</button>
   </div>
 </div>
@@ -134,7 +200,7 @@ function ritaPopup(p) {
   return '<div class="pop"><span class="badge" style="background:' + tema + '">' + p.kalla + '</span><br><strong>' + p.plats + '</strong><br><small style="color:' + tema + '">' + p.art + '</small>' + fotoHtml +
     '<a class="btn-main" style="background:' + tema + '" href="' + p.lank + '" target="_blank">Öppna rapportformulär</a>' +
     '<button class="btn-sub" onclick="toggleKlar(\'' + p.id + '\')">' + (arKlar ? 'Återställ (ej klar)' : 'Bocka av (klar idag)') + '</button>' +
-    '<button class="btn-sub" onclick="valjFoto(\'' + p.id + '\')">' + (foto ? 'Byt egen bild' : '+ Ladda upp egen bild') + '</button>' +
+    '<button class="btn-sub" onclick="startaFlytt(\'' + p.id + '\')">Flytta på kartan</button><button class="btn-sub" onclick="valjFoto(\'' + p.id + '\')">' + (foto ? 'Byt egen bild' : '+ Ladda upp egen bild') + '</button>' +
     nyKnappar +
     '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;">Visa QR-kod & utskrift</summary>' + qrHtml + '<br>' +
     '<button class="btn-sub" onclick="toggleVal(\'' + p.id + '\')">' + (arVald ? 'Ta bort från utskrift' : 'Välj för skyltutskrift') + '</button></details></div>';
@@ -155,7 +221,7 @@ function uppdateraKarta() {
     const basFarg = p.kalla === "Privat" ? "#1976d2" : (p.arNy ? "#ff9800" : "#2e7d32");
     const farg = arVald ? "#e53935" : (arKlar ? "#9e9e9e" : basFarg);
     const m = L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", fillColor: farg, fillOpacity: arKlar ? 0.45 : 0.9, weight: 2 }).addTo(map);
-    m.bindPopup(() => ritaPopup(p));
+    m.bindTooltip('<b>' + p.plats + '</b><br>' + p.art, { direction: 'top', offset: [0, -6] }); m.bindPopup(() => ritaPopup(p));
     m.on("popupopen", () => { if (!p.qr && document.getElementById("qr_" + p.id)) new QRCode(document.getElementById("qr_" + p.id), { text: p.lank, width: 120, height: 120 }); });
     markers[p.id] = m;
   });
@@ -164,7 +230,7 @@ function uppdateraKarta() {
 
 function visaAlla() { const grp = L.featureGroup(Object.values(markers)); if (Object.keys(markers).length > 0) map.fitBounds(grp.getBounds().pad(0.15)); }
 function exporteraNya() {
-  const nya = punkter.filter(p => p.arNy); if (!nya.length) return alert("Inga nya punkter tillagda ännu!");
+  const nya = punkter.filter(p => p.arNy || p.arFlyttad); if (!nya.length) return alert("Inga nya punkter tillagda ännu!");
   const rader = ["Plats;Artnamn;Latitud;Longitud"].concat(nya.map(p => [p.plats, p.art, p.lat, p.lon].join(";")));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rader.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "nya_punkter_kombi.csv"; a.click();
 }
