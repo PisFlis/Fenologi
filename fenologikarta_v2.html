@@ -28,7 +28,7 @@
     .leaflet-popup-close-button { font-size:24px !important; width:32px !important; height:32px !important; }
   }
   @media print { #top, #map, #banner, #artPanel, #modal { display:none !important; } #pr { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #1b5e20; padding:10px; text-align:center; } }
-</style><script src="https://sheetjs.com"></script></head><body>
+</style><script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script></head><body>
 <div id="top">
   <div style="display:flex;align-items:center;gap:6px;">
     <a id="menyBtn" class="navbtn" href="index.html" style="display:none;">← Meny</a>
@@ -59,6 +59,17 @@
     <button onclick="if(confirm('Återställ alla avbockade punkter?')){kl.clear();sp();rita()}" title="Tänder alla punkter som du bockat av som klara" style="background:#f5f5f5;color:#333;border:1px solid #ccc;">Återställ avbockade</button>
   </div>
   <div id="artLista"></div>
+</div>
+<div id="expModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1300;align-items:center;justify-content:center;padding:14px;">
+  <div class="mbox" style="text-align:center;">
+    <h3 style="margin:0 0 10px 0;color:#1b5e20;">Exportera observationer</h3>
+    <p style="font-size:14px;color:#444;margin-bottom:12px;">Välj vad du vill ladda ner och i vilket format:</p>
+    <button onclick="korExport(true, true)" style="width:100%;background:#1b5e20;color:#fff;padding:10px;margin-bottom:6px;">Alla punkter → Excel (.xlsx)</button>
+    <button onclick="korExport(true, false)" style="width:100%;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;padding:10px;margin-bottom:12px;">Alla punkter → CSV (.csv)</button>
+    <button onclick="korExport(false, true)" style="width:100%;background:#1565c0;color:#fff;padding:10px;margin-bottom:6px;">Endast nya/flyttade → Excel (.xlsx)</button>
+    <button onclick="korExport(false, false)" style="width:100%;background:#e3f2fd;color:#1565c0;border:1px solid #90caf9;padding:10px;margin-bottom:12px;">Endast nya/flyttade → CSV (.csv)</button>
+    <button onclick="document.getElementById('expModal').style.display='none'" style="width:100%;background:#eee;color:#000;padding:8px;">Avbryt</button>
+  </div>
 </div>
 <div id="modal"><div class="mbox">
   <h3 id="mTitel" style="margin:0 0 8px 0;color:#1b5e20;">Ny observation</h3>
@@ -275,8 +286,9 @@ function toggleGps() {
 }
 
 function visaAlla() { const g = L.featureGroup(Object.values(mk)); if (Object.keys(mk).length) map.fitBounds(g.getBounds().pad(0.15)); }
-function expNya() {
-  const alla = confirm("Vill du exportera ALLA punkter på kartan?\n\n• OK = ALLA observationer\n• Avbryt = Endast NYA, FLYTTADE eller INSKICKADE punkter");
+function expNya() { document.getElementById("expModal").style.display = "flex"; }
+function korExport(alla, somExcel) {
+  document.getElementById("expModal").style.display = "none";
   const lista = alla ? pts : pts.filter(p => p.arNy || p.arFlyttad || p.kalla === "Formulär");
   if (!lista.length) return alert("Inga nya eller flyttade punkter att exportera ännu!");
   const rader = lista.map(p => ({
@@ -289,7 +301,6 @@ function expNya() {
     Longitud: p.lon,
     Senaste_fas: p.fas || ""
   }));
-  const somExcel = confirm("Välj filformat:\n\n• OK = Riktig Excel-fil (.xlsx) – öppnas direkt i Excel\n• Avbryt = CSV-fil (.csv)");
   if (somExcel && typeof XLSX !== "undefined") {
     const ws = XLSX.utils.json_to_sheet(rader);
     const wb = XLSX.utils.book_new();
@@ -313,7 +324,7 @@ function skriv() {
 byggArtLista(); rita(); visaAlla();
 
 function hamtaFranKalkylark() {
-  fetch("https://google.com&t=" + Date.now())
+  fetch("https://docs.google.com/spreadsheets/d/e/2PACX-1vSvh4g0gXVRoktSfrTZtwwjncSnFlRp9Tirfcsv7vSCu48_qEzYcnmI40ykdilGU1X3QOITcSX9TJ0-/pub?gid=1550160378&single=true&output=csv&t=" + Date.now())
     .then(r => r.text())
     .then(txt => {
       const rader = txt.split(/\r?\n/).slice(1);
