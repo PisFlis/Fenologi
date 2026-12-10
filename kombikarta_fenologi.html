@@ -48,7 +48,7 @@
     <button onclick="skriv()">Skyltar (<span id="vc">0</span>)</button>
   </div>
 </div>
-<div id="banner"><span id="bannerTxt"></span> <button onclick="avbrytLage()" style="margin-left:10px;background:#c62828;color:#fff;">Avbryt</button></div>
+<div id="banner"><span id="bannerTxt"></span> <button id="sparaFlyttBtn" onclick="bekraftaFlytt()" style="display:none;margin-left:8px;background:#2e7d32;color:#fff;">Spara ny plats</button> <button onclick="avbrytLage()" style="margin-left:6px;background:#c62828;color:#fff;">Avbryt</button></div>
 <div id="artPanel">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
     <strong>Välj arter (fritt val)</strong>
@@ -144,18 +144,41 @@ function andraArtVal(cb) { cb.checked ? valdaArter.add(cb.value) : valdaArter.de
 function snabbArt(typ) { valdaArter.clear(); byggArtLista(); rita(); }
 
 function startaLaggTill() { lage = "ny"; document.getElementById("bannerTxt").innerText = "Peka på kartan där den nya observationen finns"; document.getElementById("banner").style.display = "block"; }
-function startaFlytt(id) { lage = "flytt"; flyttId = id; map.closePopup(); document.getElementById("bannerTxt").innerText = "Peka på kartan dit punkten ska flyttas"; document.getElementById("banner").style.display = "block"; }
-function avbrytLage() { lage = null; flyttId = null; document.getElementById("banner").style.display = "none"; }
+let dragPin = null;
+function startaFlytt(id) {
+  setTimeout(() => {
+    const p = pts.find(x => String(x.id) === String(id)); if (!p) return;
+    lage = "flytt"; flyttId = id; map.closePopup();
+    if (dragPin) map.removeLayer(dragPin);
+    dragPin = L.marker([p.lat, p.lon], { draggable: true }).addTo(map);
+    document.getElementById("bannerTxt").innerText = "Dra nålen eller peka på kartan";
+    document.getElementById("sparaFlyttBtn").style.display = "inline-block";
+    document.getElementById("banner").style.display = "block";
+  }, 150);
+}
+function bekraftaFlytt() {
+  if (!dragPin || !flyttId) return;
+  const ll = dragPin.getLatLng();
+  const p = pts.find(x => String(x.id) === String(flyttId));
+  if (p) {
+    p.lat = Number(ll.lat.toFixed(6)); p.lon = Number(ll.lng.toFixed(6));
+    p.lank = bLnk(p.plats, p.art, p.lat, p.lon); p.qr = ""; p.arFlyttad = true;
+    fl[p.id] = { lat: p.lat, lon: p.lon }; sp();
+  }
+  avbrytLage(); rita();
+}
+function avbrytLage() {
+  lage = null; flyttId = null;
+  if (dragPin) { map.removeLayer(dragPin); dragPin = null; }
+  document.getElementById("sparaFlyttBtn").style.display = "none";
+  document.getElementById("banner").style.display = "none";
+}
 
 map.on("click", function(e) {
   if (!lage) return;
+  if (lage === "flytt" && dragPin) { dragPin.setLatLng(e.latlng); return; }
   const l = lage; avbrytLage();
   const lat = Number(e.latlng.lat.toFixed(6)), lon = Number(e.latlng.lng.toFixed(6));
-  if (l === "flytt") {
-    const p = pts.find(x => String(x.id) === String(flyttId)); if (!p) return;
-    p.lat = lat; p.lon = lon; p.lank = bLnk(p.plats, p.art, lat, lon); p.qr = ""; p.arFlyttad = true;
-    fl[p.id] = { lat: lat, lon: lon }; sp(); rita(); return;
-  }
   editId = null; tempLat = lat; tempLon = lon;
   document.getElementById("mTitel").innerText = "Ny observation";
   document.getElementById("mDatum").value = new Date().toISOString().slice(0, 10);
