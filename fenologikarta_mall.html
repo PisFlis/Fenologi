@@ -1,0 +1,300 @@
+<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Min Fenologikarta (Mall)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  body { margin:0; font-family:Arial,sans-serif; }
+  #top { background:#1b5e20; color:#fff; padding:8px 12px; display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between; align-items:center; }
+  #map { height:calc(100vh - 54px); width:100%; }
+  select, button, label { font-size:13px; padding:6px 9px; border-radius:4px; border:none; }
+  button { background:#fff; color:#1b5e20; font-weight:bold; cursor:pointer; display:inline-block; }
+  button.akt { background:#ffeb3b; color:#000; }
+  #banner { display:none; background:#ffeb3b; color:#000; padding:10px; text-align:center; font-weight:bold; position:fixed; top:54px; left:0; right:0; z-index:1000; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
+  #artPanel { display:none; position:fixed; top:54px; left:10px; right:10px; max-width:420px; max-height:70vh; overflow-y:auto; background:#fff; color:#222; padding:14px; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.35); z-index:1100; }
+  #modal, #expModal, #skyltModal, #cfgModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:1200; align-items:center; justify-content:center; padding:14px; }
+  .mbox { background:#fff; padding:18px; border-radius:10px; width:100%; max-width:410px; max-height:88vh; overflow-y:auto; }
+  .mbox label { display:block; font-weight:bold; margin-top:8px; padding:0; }
+  .mbox input, .mbox select { width:100%; box-sizing:border-box; border:1px solid #bbb; padding:8px; margin-top:3px; font-size:14px; }
+  .pop { text-align:center; width:245px; }
+  .pop img.af { width:100%; max-height:135px; object-fit:cover; border-radius:4px; margin:5px 0; }
+  a.bm { display:block; background:#1b5e20; color:#fff !important; text-decoration:none; padding:8px; border-radius:4px; font-weight:bold; margin:5px 0; }
+  .bs { width:100%; margin-top:4px; border:1px solid #ccc; background:#f5f5f5; color:#222; }
+  .bd { width:100%; margin-top:4px; border:1px solid #e53935; background:#ffebee; color:#c62828; }
+  #pr { display:none; }
+  @media (max-width:768px) {
+    #top { padding:9px; gap:6px; font-size:15px; }
+    select, button, label { font-size:14px !important; padding:8px 10px !important; }
+    .pop { width:275px !important; font-size:15px !important; line-height:1.4; }
+    a.bm { font-size:16px !important; padding:11px !important; }
+    .bs, .bd { font-size:15px !important; padding:9px !important; margin-top:5px !important; }
+    .leaflet-popup-close-button { font-size:24px !important; width:32px !important; height:32px !important; }
+  }
+  @media print { #top, #map, #banner, #artPanel, #modal, #expModal, #skyltModal, #cfgModal { display:none !important; } #pr { display:grid !important; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #1b5e20; padding:10px; text-align:center; } }
+</style></head><body>
+<div id="top">
+  <div><strong>Min Fenologikarta</strong> (<span id="syn">0</span>)</div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+    <button onclick="oppnaCfg()" style="background:#ffeb3b;color:#000;">⚙ Inställningar / Importera</button>
+    <button id="btnArt" onclick="toggleArtPanel()">Välj arter (Alla)</button>
+    <select id="kFmt" onchange="rita()"><option value="dec">Dec (59.36)</option><option value="dms">Grader (59°22')</option><option value="sweref">SWEREF 99 TM</option></select>
+    <label style="background:rgba(255,255,255,0.15);cursor:pointer;"><input type="checkbox" id="dk" onchange="rita()"> Dölj klara</label>
+    <button id="bl" onclick="startaLaggTill()">+ Lägg till</button>
+    <button onclick="expNya()">Exportera (Excel/CSV)</button>
+    <button id="btnGps" onclick="toggleGps()">Var är jag?</button>
+    <button onclick="visaAlla()">Visa alla</button>
+    <button onclick="skriv()">Skyltar (<span id="vc">0</span>)</button>
+  </div>
+</div>
+<div id="banner"><span id="bannerTxt"></span> <button id="sparaFlyttBtn" onclick="bekraftaFlytt()" style="display:none;margin-left:8px;background:#2e7d32;color:#fff;">Spara ny plats</button> <button onclick="avbrytLage()" style="margin-left:6px;background:#c62828;color:#fff;">Avbryt</button></div>
+<div id="artPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong>Välj arter (fritt val)</strong><button onclick="toggleArtPanel()" style="background:#eee;color:#000;">Stäng ✕</button></div>
+  <div style="display:flex;gap:5px;margin-bottom:10px;"><button onclick="snabbArt('alla')" style="background:#e3f2fd;color:#0d47a1;border:1px solid #90caf9;">Visa alla arter</button><button onclick="if(confirm('Återställ avbockade?')){kl.clear();sp();rita()}" style="background:#f5f5f5;color:#333;border:1px solid #ccc;">Återställ avbockade</button></div>
+  <div id="artLista"></div>
+</div>
+<div id="cfgModal"><div class="mbox">
+  <h3 style="margin:0 0 6px 0;color:#1b5e20;">Inställningar & Import</h3>
+  <p style="font-size:13px;color:#444;margin:0 0 8px 0;">Klistra in din förifyllda länk från Google Formulär (med <b>LOKAL_KOD</b>, <b>ART_KOD</b> och <b>KOORD_KOD</b>):</p>
+  <label>Förifylld Google Formulär-länk:</label><input type="text" id="cfgFormUrl" placeholder="https://google.com&...">
+  <label>Valfri CSV-länk från Google Kalkylark (realtidssynk):</label><input type="text" id="cfgCsvUrl" placeholder="https://google.com">
+  <button onclick="sparaCfg()" style="width:100%;background:#1b5e20;color:#fff;padding:10px;margin-top:10px;">Spara formulärinställningar</button>
+  <hr style="margin:14px 0;border:none;border-top:1px solid #ddd;">
+  <label style="margin-top:0;">Importera lokaler från Excel (.xlsx) eller CSV:</label>
+  <p style="font-size:12px;color:#555;margin:2px 0 6px 0;">Filen ska ha kolumnerna: <b>Plats | Artnamn | Latitud | Longitud</b></p>
+  <input type="file" id="impFil" accept=".xlsx,.xls,.csv" onchange="importeraFil(event)">
+  <button onclick="document.getElementById('cfgModal').style.display='none'" style="width:100%;background:#eee;color:#000;padding:8px;margin-top:12px;">Stäng</button>
+</div></div>
+
+<div id="skyltModal"><div class="mbox" style="max-width:440px;display:flex;flex-direction:column;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;color:#1b5e20;">QR-skyltar (<span id="smCount">0</span>)</h3><button onclick="document.getElementById('skyltModal').style.display='none'" style="background:#eee;color:#000;">Stäng ✕</button></div>
+  <input type="text" id="skyltSok" oninput="ritaSkyltLista()" placeholder="Sök plats eller art..." style="margin-bottom:8px;">
+  <div style="display:flex;gap:6px;margin-bottom:8px;"><button onclick="valjSynligaSkyltar()" style="flex:1;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;padding:7px;">Välj alla synliga</button><button onclick="rensaSkyltar()" style="flex:1;background:#ffebee;color:#c62828;border:1px solid #ef9a9a;padding:7px;">Avmarkera alla</button></div>
+  <div id="skyltLista" style="overflow-y:auto;border:1px solid #ddd;border-radius:6px;padding:6px;margin-bottom:10px;max-height:42vh;"></div>
+  <button onclick="korUtskrift()" style="width:100%;background:#1b5e20;color:#fff;padding:11px;font-size:15px;">Skriv ut valda skyltar</button>
+</div></div>
+<div id="expModal"><div class="mbox" style="text-align:center;">
+  <h3 style="margin:0 0 10px 0;color:#1b5e20;">Exportera observationer</h3>
+  <button onclick="korExport(true, true)" style="width:100%;background:#1b5e20;color:#fff;padding:10px;margin-bottom:6px;">Alla punkter → Excel (.xlsx)</button>
+  <button onclick="korExport(true, false)" style="width:100%;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;padding:10px;margin-bottom:12px;">Alla punkter → CSV (.csv)</button>
+  <button onclick="korExport(false, true)" style="width:100%;background:#1565c0;color:#fff;padding:10px;margin-bottom:6px;">Endast nya/flyttade → Excel (.xlsx)</button>
+  <button onclick="korExport(false, false)" style="width:100%;background:#e3f2fd;color:#1565c0;border:1px solid #90caf9;padding:10px;margin-bottom:12px;">Endast nya/flyttade → CSV (.csv)</button>
+  <button onclick="document.getElementById('expModal').style.display='none'" style="width:100%;background:#eee;color:#000;padding:8px;">Avbryt</button>
+</div></div>
+<div id="modal"><div class="mbox">
+  <h3 id="mTitel" style="margin:0 0 8px 0;color:#1b5e20;">Ny observation</h3>
+  <label>Datum:</label><input type="date" id="mDatum">
+  <label>Plats / individnamn:</label><input type="text" id="mPlats">
+  <label>Artnamn:</label><input type="text" id="mArt" list="artForslag">
+  <datalist id="artForslag"></datalist>
+  <label>Koordinatformat & värde:</label>
+  <select id="mFmt" onchange="uppdateraModalKoord()"><option value="dec">Decimalgrader (Lat, Lon)</option><option value="dms">Grader Min Sek</option><option value="sweref">SWEREF 99 TM (N, E)</option></select>
+  <input type="text" id="mKoord">
+  <div style="display:flex;gap:8px;margin-top:14px;"><button onclick="sparaModal()" style="flex:1;background:#1b5e20;color:#fff;padding:10px;">Spara</button><button onclick="stangModal()" style="flex:1;background:#eee;color:#000;padding:10px;">Avbryt</button></div>
+</div></div>
+<input type="file" id="fv" accept="image/*" style="display:none" onchange="hFoto(event)">
+<div id="map"></div><div id="print-area"></div>
+<script>
+const SKEY = "fenologi_tom_mall_v1";
+let st = JSON.parse(localStorage.getItem(SKEY) || '{"pts":[],"kl":[],"ft":{},"cfg":{}}');
+let pts = st.pts || [], kl = new Set(st.kl || []), vl = new Set(), ft = st.ft || {}, cfg = st.cfg || {}, valdaArter = new Set();
+let lage = null, flyttId = null, dragPin = null, editId = null, tempLat = 0, tempLon = 0, afid = null, mk = {};
+
+function sp() { localStorage.setItem(SKEY, JSON.stringify({ pts: pts, kl: Array.from(kl), ft: ft, cfg: cfg })); }
+function bLnk(pl, ar, la, lo) {
+  if (!cfg.basUrl) return "#";
+  return cfg.basUrl + "?usp=pp_url&" + cfg.el + "=" + encodeURIComponent(pl) + "&" + cfg.ea + "=" + encodeURIComponent(ar) + "&" + cfg.ek + "=" + encodeURIComponent(la + " / " + lo);
+}
+function oppnaCfg() { document.getElementById("cfgFormUrl").value = cfg.rawUrl || ""; document.getElementById("cfgCsvUrl").value = cfg.csvUrl || ""; document.getElementById("cfgModal").style.display = "flex"; }
+function sparaCfg() {
+  const u = document.getElementById("cfgFormUrl").value.trim(), c = document.getElementById("cfgCsvUrl").value.trim();
+  if (u) {
+    try {
+      const urlObj = new URL(u); const qs = urlObj.searchParams;
+      let el = "", ea = "", ek = "";
+      qs.forEach((v, k) => { if (v.includes("LOKAL_KOD")) el = k; if (v.includes("ART_KOD")) ea = k; if (v.includes("KOORD_KOD")) ek = k; });
+      if (!el || !ea || !ek) return alert("Hittade inte LOKAL_KOD, ART_KOD och KOORD_KOD i länken!");
+      cfg = { rawUrl: u, basUrl: urlObj.origin + urlObj.pathname, el: el, ea: ea, ek: ek, csvUrl: c };
+    } catch (e) { return alert("Ogiltig webbadress till Google Formulär!"); }
+  } else { cfg.csvUrl = c; }
+  pts.forEach(p => p.lank = bLnk(p.plats, p.art, p.lat, p.lon));
+  sp(); document.getElementById("cfgModal").style.display = "none"; rita();
+  if (cfg.csvUrl) hamtaFranKalkylark();
+  alert("Inställningar sparade!");
+}
+function importeraFil(ev) {
+  const f = ev.target.files[0]; if (!f || typeof XLSX === "undefined") return;
+  const r = new FileReader();
+  r.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: "array" });
+    const rader = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    let n = 0;
+    rader.forEach((rad, i) => {
+      const pl = String(rad.Plats || rad.plats || rad.LocationName || "").trim();
+      const ar = String(rad.Artnamn || rad.artnamn || rad.Art || "").trim();
+      const la = parseFloat(String(rad.Latitud || rad.latitud || rad.Latitude || "").replace(",", "."));
+      const lo = parseFloat(String(rad.Longitud || rad.longitud || rad.Longitude || "").replace(",", "."));
+      if (pl && ar && !isNaN(la) && !isNaN(lo) && !pts.some(p => p.plats === pl && p.art === ar)) {
+        pts.push({ id: "Imp_" + Date.now() + "_" + i, kalla: "Import", plats: pl, art: ar, datum: "", lat: la, lon: lo, lank: bLnk(pl, ar, la, lo), qr: "", arNy: false });
+        n++;
+      }
+    });
+    sp(); byggArtLista(); rita(); visaAlla();
+    alert("Importerade " + n + " nya lokaler till kartan!");
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function tillSweref(lat, lon) {
+  const a=6378137, f=1/298.257222101, e2=f*(2-f), n=f/(2-f), a1=a/(1+n)*(1+n*n/4+n**4/64);
+  const l0=15*Math.PI/180, phi=lat*Math.PI/180, lam=lon*Math.PI/180;
+  const A=e2, B=(5*e2*e2-e2**3)/6, C=(104*e2**3-45*e2**4)/120, D=1237*e2**4/1260;
+  const ps=phi-Math.sin(phi)*Math.cos(phi)*(A+B*Math.sin(phi)**2+C*Math.sin(phi)**4+D*Math.sin(phi)**6);
+  const dl=lam-l0, xi=Math.atan(Math.tan(ps)/Math.cos(dl)), et=Math.atanh(Math.cos(ps)*Math.sin(dl));
+  const b1=n/2-2*n*n/3+37*n**3/96, b2=n*n/48+n**3/15, b3=17*n**3/480;
+  const N=0.9996*a1*(xi+b1*Math.sin(2*xi)*Math.cosh(2*et)+b2*Math.sin(4*xi)*Math.cosh(4*et)+b3*Math.sin(6*xi)*Math.cosh(6*et));
+  const E=500000+0.9996*a1*(et+b1*Math.cos(2*xi)*Math.sinh(2*et)+b2*Math.cos(4*xi)*Math.sinh(4*et)+b3*Math.cos(6*xi)*Math.sinh(6*et));
+  return "N " + Math.round(N) + ", E " + Math.round(E);
+}
+function franSweref(N, E) {
+  const a=6378137, f=1/298.257222101, e2=f*(2-f), n=f/(2-f), a1=a/(1+n)*(1+n*n/4+n**4/64);
+  const xi=N/(0.9996*a1), et=(E-500000)/(0.9996*a1);
+  const d1=n/2-2*n*n/3+5*n**3/16, d2=13*n*n/48-3*n**3/5, d3=61*n**3/240;
+  const xp=xi-d1*Math.sin(2*xi)*Math.cosh(2*et)-d2*Math.sin(4*xi)*Math.cosh(4*et)-d3*Math.sin(6*xi)*Math.cosh(6*et);
+  const ep=et-d1*Math.cos(2*xi)*Math.sinh(2*et)-d2*Math.cos(4*xi)*Math.sinh(4*et)-d3*Math.cos(6*xi)*Math.sinh(6*et);
+  const ps=Math.asin(Math.sin(xp)/Math.cosh(ep)), dl=Math.atan(Math.sinh(ep)/Math.cos(xp));
+  const A=e2+e2*e2+e2**3+e2**4, B=-(7*e2*e2+17*e2**3+30*e2**4)/6, C=(224*e2**3+889*e2**4)/120, D=-4279*e2**4/1260;
+  const phi=ps+Math.sin(ps)*Math.cos(ps)*(A+B*Math.sin(ps)**2+C*Math.sin(ps)**4+D*Math.sin(ps)**6);
+  return [Number((phi*180/Math.PI).toFixed(6)), Number(((15*Math.PI/180+dl)*180/Math.PI).toFixed(6))];
+}
+function tillDms(d, h) { const a=Math.abs(d), g=Math.floor(a), m=Math.floor((a-g)*60), s=((a-g-m/60)*3600).toFixed(1); return g+"°"+m+"'"+s+'"'+h; }
+function formateraKoord(lat, lon, fmt) { if (fmt === "dms") return tillDms(lat, "N") + " " + tillDms(lon, "E"); if (fmt === "sweref") return tillSweref(lat, lon); return lat.toFixed(5) + ", " + lon.toFixed(5); }
+function tolkaKoord(str, fmt) {
+  const nums = str.match(/-?\d+[.,]?\d*/g); if (!nums || nums.length < 2) return null;
+  const v = nums.map(x => parseFloat(x.replace(",", ".")));
+  if (fmt === "sweref") return franSweref(v[0], v[1]);
+  if (fmt === "dms" && v.length >= 6) return [Number((v[0]+v[1]/60+v[2]/3600).toFixed(6)), Number((v[3]+v[4]/60+v[5]/3600).toFixed(6))];
+  return [Number(v[0].toFixed(6)), Number(v[1].toFixed(6))];
+}
+
+const lGat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:18, maxZoom:21 });
+const lOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:21 });
+const lSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:18, maxZoom:21 });
+const lTop = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:17, maxZoom:21 });
+const map = L.map('map', { layers: [lGat] }).setView([62.0, 15.0], 5);
+L.control.layers({ "Gator & Stigar": lGat, "OpenStreetMap (Detaljer)": lOsm, "Satellit / Flygfoto": lSat, "Terräng": lTop }).addTo(map);
+
+function byggArtLista() {
+  const alla = Array.from(new Set(pts.map(p => p.art))).sort();
+  document.getElementById("artForslag").innerHTML = alla.map(a => '<option value="' + a + '">').join("");
+  document.getElementById("artLista").innerHTML = alla.length ? alla.map(a => '<label style="display:block;padding:5px 0;cursor:pointer;"><input type="checkbox" value="' + a + '" ' + (valdaArter.has(a) ? 'checked' : '') + ' onchange="andraArtVal(this)"> ' + a + '</label>').join("") : "<i>Inga arter tillagda ännu. Klicka på '+ Lägg till' eller '⚙ Inställningar'.</i>";
+  document.getElementById("btnArt").innerText = valdaArter.size ? "Arter (" + valdaArter.size + " valda)" : "Välj arter (Alla)";
+}
+function toggleArtPanel() { const p = document.getElementById("artPanel"); p.style.display = p.style.display === "block" ? "none" : "block"; }
+function andraArtVal(cb) { cb.checked ? valdaArter.add(cb.value) : valdaArter.delete(cb.value); byggArtLista(); rita(); }
+function snabbArt(typ) { valdaArter.clear(); byggArtLista(); rita(); }
+
+function startaLaggTill() { lage = "ny"; document.getElementById("bannerTxt").innerText = "Peka på kartan där den nya observationen finns"; document.getElementById("sparaFlyttBtn").style.display = "none"; document.getElementById("banner").style.display = "block"; }
+function startaFlytt(id) { setTimeout(() => { const p = pts.find(x => String(x.id) === String(id)); if (!p) return; lage = "flytt"; flyttId = id; map.closePopup(); if (dragPin) map.removeLayer(dragPin); dragPin = L.marker([p.lat, p.lon], { draggable: true }).addTo(map); document.getElementById("bannerTxt").innerText = "Dra nålen eller peka på kartan"; document.getElementById("sparaFlyttBtn").style.display = "inline-block"; document.getElementById("banner").style.display = "block"; }, 150); }
+function bekraftaFlytt() { if (!dragPin || !flyttId) return; const ll = dragPin.getLatLng(), p = pts.find(x => String(x.id) === String(flyttId)); if (p) { p.lat = Number(ll.lat.toFixed(6)); p.lon = Number(ll.lng.toFixed(6)); p.lank = bLnk(p.plats, p.art, p.lat, p.lon); p.arFlyttad = true; sp(); } avbrytLage(); rita(); }
+function avbrytLage() { lage = null; flyttId = null; if (dragPin) { map.removeLayer(dragPin); dragPin = null; } document.getElementById("sparaFlyttBtn").style.display = "none"; document.getElementById("banner").style.display = "none"; }
+
+map.on("click", function(e) {
+  if (!lage) return;
+  if (lage === "flytt" && dragPin) { dragPin.setLatLng(e.latlng); return; }
+  avbrytLage(); editId = null; tempLat = Number(e.latlng.lat.toFixed(6)); tempLon = Number(e.latlng.lng.toFixed(6));
+  document.getElementById("mTitel").innerText = "Ny observation"; document.getElementById("mDatum").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("mPlats").value = ""; document.getElementById("mArt").value = valdaArter.size === 1 ? Array.from(valdaArter)[0] : "";
+  document.getElementById("mFmt").value = document.getElementById("kFmt").value; uppdateraModalKoord(); document.getElementById("modal").style.display = "flex";
+});
+function oppnaRedigera(id) { const p = pts.find(x => String(x.id) === String(id)); if (!p) return; editId = p.id; tempLat = p.lat; tempLon = p.lon; document.getElementById("mTitel").innerText = "Redigera punkt"; document.getElementById("mDatum").value = p.datum || new Date().toISOString().slice(0, 10); document.getElementById("mPlats").value = p.plats; document.getElementById("mArt").value = p.art; document.getElementById("mFmt").value = document.getElementById("kFmt").value; uppdateraModalKoord(); document.getElementById("modal").style.display = "flex"; }
+function uppdateraModalKoord() { document.getElementById("mKoord").value = formateraKoord(tempLat, tempLon, document.getElementById("mFmt").value); }
+function stangModal() { document.getElementById("modal").style.display = "none"; }
+function sparaModal() {
+  const pl = document.getElementById("mPlats").value.trim(), ar = document.getElementById("mArt").value.trim(), dt = document.getElementById("mDatum").value;
+  if (!pl || !ar) return alert("Fyll i både plats och artnamn!");
+  const k = tolkaKoord(document.getElementById("mKoord").value, document.getElementById("mFmt").value); if (!k) return alert("Ogiltiga koordinater!");
+  if (editId) { const p = pts.find(x => String(x.id) === String(editId)); p.plats = pl; p.art = ar; p.datum = dt; p.lat = k[0]; p.lon = k[1]; p.lank = bLnk(pl, ar, k[0], k[1]); }
+  else { pts.push({ id: "Ny_" + Date.now(), kalla: "Ny", plats: pl, art: ar, datum: dt, lat: k[0], lon: k[1], lank: bLnk(pl, ar, k[0], k[1]), arNy: true }); }
+  stangModal(); sp(); byggArtLista(); rita();
+}
+function tKlar(id) { kl.has(id) ? kl.delete(id) : kl.add(id); sp(); rita(); }
+function tVal(id) { vl.has(id) ? vl.delete(id) : vl.add(id); document.getElementById("vc").innerText = vl.size; rita(); }
+function vFoto(id) { afid = id; document.getElementById("fv").click(); }
+function delNy(id) { if (!confirm("Ta bort denna punkt?")) return; pts = pts.filter(x => x.id !== id); vl.delete(id); kl.delete(id); document.getElementById("vc").innerText = vl.size; sp(); byggArtLista(); rita(); }
+function hFoto(ev) { const f = ev.target.files[0]; if (!f || !afid) return; const r = new FileReader(); r.onload = e => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), s = Math.min(1, 320 / i.width); c.width = i.width * s; c.height = i.height * s; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ft[afid] = c.toDataURL("image/jpeg", 0.8); sp(); rita(); }; i.src = e.target.result; }; r.readAsDataURL(f); }
+
+function pop(p) {
+  const ak = kl.has(p.id), av = vl.has(p.id), im = ft[p.id], fmt = document.getElementById("kFmt").value;
+  const fh = im ? '<img class="af" src="' + im + '">' : '';
+  const dtTxt = (p.datum ? '<br><small>Senast: ' + p.datum + '</small>' : '') + (p.fas ? '<br><small style="color:#1b5e20"><b>' + p.fas + '</b></small>' : '');
+  const fBtn = cfg.basUrl ? '<a class="bm" href="' + p.lank + '" target="_blank">Öppna rapportformulär</a>' : '<button class="bm" style="width:100%;background:#ef6c00;color:#fff;" onclick="oppnaCfg()">⚙ Koppla Google Formulär först</button>';
+  return '<div class="pop"><b>' + p.plats + '</b><br><small style="color:#1b5e20">' + p.art + '</small><br><small style="color:#555">' + formateraKoord(p.lat, p.lon, fmt) + '</small>' + dtTxt + fh + fBtn +
+    '<button class="bs" onclick="tKlar(\'' + p.id + '\')">' + (ak ? 'Återställ (ej klar)' : 'Bocka av (klar)') + '</button>' +
+    '<button class="bs" onclick="startaFlytt(\'' + p.id + '\')">Flytta på kartan</button>' +
+    '<button class="bs" onclick="vFoto(\'' + p.id + '\')">' + (im ? 'Byt egen bild' : '+ Ladda upp bild') + '</button>' +
+    '<button class="bs" onclick="oppnaRedigera(\'' + p.id + '\')">Redigera datum / namn</button>' +
+    '<button class="bd" onclick="delNy(\'' + p.id + '\')">Ta bort punkt</button>' +
+    '<details style="margin-top:5px"><summary style="cursor:pointer;font-size:12px">QR-kod & utskrift</summary><div id="q_' + p.id + '" style="display:inline-block;margin:6px"></div><br><button class="bs" onclick="tVal(\'' + p.id + '\')">' + (av ? 'Ta bort' : 'Välj för skylt') + '</button></details></div>';
+}
+function rita() {
+  Object.values(mk).forEach(m => map.removeLayer(m)); mk = {}; const dk = document.getElementById("dk").checked; let n = 0;
+  pts.forEach(p => {
+    if (valdaArter.size && !valdaArter.has(p.art)) return; if (dk && kl.has(p.id)) return; n++;
+    const ak = kl.has(p.id), av = vl.has(p.id), fg = av ? "#e53935" : (ak ? "#9e9e9e" : (p.arNy ? "#ef6c00" : "#1b5e20"));
+    const m = L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", fillColor: fg, fillOpacity: ak ? 0.45 : 0.9, weight: 2 }).addTo(map);
+    m.bindTooltip('<b>' + p.plats + '</b><br>' + p.art, { direction: 'top', offset: [0, -6] }); m.bindPopup(() => pop(p));
+    m.on("popupopen", () => { if (document.getElementById("q_" + p.id) && typeof QRCode !== "undefined") { document.getElementById("q_" + p.id).innerHTML = ""; new QRCode(document.getElementById("q_" + p.id), { text: p.lank === "#" ? (p.plats + " - " + p.art) : p.lank, width: 120, height: 120 }); } });
+    mk[p.id] = m;
+  }); document.getElementById("syn").innerText = n;
+}
+let gw = null, gm = null, gc = null;
+function toggleGps() {
+  const b = document.getElementById("btnGps");
+  if (gw !== null) { navigator.geolocation.clearWatch(gw); gw = null; if (gm) { map.removeLayer(gm); gm = null; } if (gc) { map.removeLayer(gc); gc = null; } b.classList.remove("akt"); b.innerText = "Var är jag?"; return; }
+  if (!navigator.geolocation) return alert("Webbläsaren stöder inte GPS!"); b.classList.add("akt"); b.innerText = "Söker GPS..."; let f = true;
+  gw = navigator.geolocation.watchPosition(pos => {
+    const la = pos.coords.latitude, lo = pos.coords.longitude, ac = pos.coords.accuracy;
+    if (!gm) { gm = L.circleMarker([la, lo], { radius: 8, color: "#fff", fillColor: "#2196f3", fillOpacity: 1, weight: 3 }).addTo(map).bindTooltip("Din position (±" + Math.round(ac) + " m)"); gc = L.circle([la, lo], { radius: ac, color: "#2196f3", fillOpacity: 0.12, weight: 1 }).addTo(map); }
+    else { gm.setLatLng([la, lo]).setTooltipContent("Din position (±" + Math.round(ac) + " m)"); gc.setLatLng([la, lo]).setRadius(ac); }
+    b.innerText = "GPS (" + Math.round(ac) + " m)"; if (f) { map.setView([la, lo], 17); f = false; }
+  }, err => { b.innerText = "GPS nekad/saknas"; alert("Kunde inte hämta GPS!"); setTimeout(() => { b.classList.remove("akt"); b.innerText = "Var är jag?"; }, 3000); gw = null; }, { enableHighAccuracy: true, maximumAge: 5000 });
+}
+function visaAlla() { const g = L.featureGroup(Object.values(mk)); if (Object.keys(mk).length) map.fitBounds(g.getBounds().pad(0.15), { maxZoom: 15 }); }
+function expNya() { document.getElementById("expModal").style.display = "flex"; }
+function korExport(alla, somExcel) {
+  document.getElementById("expModal").style.display = "none"; const lista = alla ? pts : pts.filter(p => p.arNy || p.arFlyttad); if (!lista.length) return alert("Inga punkter att exportera!");
+  const rader = lista.map(p => ({ Status: p.arNy ? "Ny" : "Befintlig", Datum: p.datum || "", Plats: p.plats, Artnamn: p.art, Latitud: p.lat, Longitud: p.lon, Senaste_fas: p.fas || "" }));
+  if (somExcel && typeof XLSX !== "undefined") { const ws = XLSX.utils.json_to_sheet(rader), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Fenologi"); XLSX.writeFile(wb, "mina_fenologiobsar.xlsx"); }
+  else { const csv = ["Status;Datum;Plats;Artnamn;Latitud;Longitud;Senaste_fas"].concat(rader.map(o => [o.Status, o.Datum, o.Plats, o.Artnamn, o.Latitud, o.Longitud, o.Senaste_fas].join(";"))); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "mina_fenologiobsar.csv"; a.click(); }
+}
+function skriv() { document.getElementById("skyltSok").value = ""; ritaSkyltLista(); document.getElementById("skyltModal").style.display = "flex"; }
+function ritaSkyltLista() {
+  const q = document.getElementById("skyltSok").value.toLowerCase(); document.getElementById("smCount").innerText = vl.size;
+  const sort = [...pts].sort((a, b) => (vl.has(b.id) - vl.has(a.id)) || a.plats.localeCompare(b.plats));
+  document.getElementById("skyltLista").innerHTML = sort.filter(p => !q || p.plats.toLowerCase().includes(q) || p.art.toLowerCase().includes(q)).map(p => '<label style="display:block;padding:5px 4px;border-bottom:1px solid #f0f0f0;cursor:pointer;font-weight:normal;"><input type="checkbox" ' + (vl.has(p.id) ? 'checked' : '') + ' onchange="tVal(\'' + p.id + '\');ritaSkyltLista()"> <b>' + p.plats + '</b> <small style="color:#555">(' + p.art + ')</small></label>').join("");
+}
+function valjSynligaSkyltar() { Object.keys(mk).forEach(id => vl.add(id)); document.getElementById("vc").innerText = vl.size; ritaSkyltLista(); rita(); }
+function rensaSkyltar() { vl.clear(); document.getElementById("vc").innerText = 0; ritaSkyltLista(); rita(); }
+function korUtskrift() {
+  if (!vl.size) return alert("Kryssa i minst en punkt i listan först!"); document.getElementById("skyltModal").style.display = "none";
+  const a = document.getElementById("pr"); a.innerHTML = ""; const valda = pts.filter(p => vl.has(p.id));
+  valda.forEach((p, idx) => a.innerHTML += '<div class="sk"><div id="pqr_' + idx + '" style="display:inline-block;margin:4px auto;"></div><br><b>' + p.plats + '</b><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>');
+  valda.forEach((p, idx) => { if (document.getElementById("pqr_" + idx) && typeof QRCode !== "undefined") new QRCode(document.getElementById("pqr_" + idx), { text: p.lank === "#" ? (p.plats + " - " + p.art) : p.lank, width: 140, height: 140 }); });
+  setTimeout(() => window.print(), 300);
+}
+function hamtaFranKalkylark() {
+  if (!cfg.csvUrl) return;
+  fetch(cfg.csvUrl + (cfg.csvUrl.includes("?") ? "&" : "?") + "t=" + Date.now()).then(r => r.text()).then(txt => {
+    const rader = txt.split(/\r?\n/).slice(1); let andrad = false;
+    rader.forEach((rad, i) => {
+      if (!rad.trim()) return; const kol = rad.split(/,(?=(?:(?:[^"]*")2)*[^"]*$)/); if (!kol || kol.length < 4) return;
+      const clean = s => (s || "").replace(/^"|"$/g, "").trim();
+      const tid = clean(kol[0]), plats = clean(kol[1]), art = clean(kol[2]), koord = clean(kol[3]), fas = clean(kol[4]), obs = clean(kol[5]);
+      if (!plats || plats === "LOKAL_KOD" || !koord.includes("/")) return;
+      const delar = koord.split("/").map(x => parseFloat(x.trim())); if (delar.length < 2 || isNaN(delar[0]) || isNaN(delar[1])) return;
+      const fasInfo = fas ? (fas + (obs ? " (" + obs + ")" : "")) : "";
+      const bef = pts.find(p => p.plats === plats && p.art === art);
+      if (bef) { if (fasInfo) { bef.fas = fasInfo; bef.datum = tid.slice(0, 10); andrad = true; } }
+      else { pts.push({ id: "Sheet_" + i, kalla: "Formulär", plats: plats, art: art, datum: tid.slice(0, 10), fas: fasInfo, lat: delar[0], lon: delar[1], lank: bLnk(plats, art, delar[0], delar[1]), arNy: true }); andrad = true; }
+    }); if (andrad) { sp(); byggArtLista(); rita(); }
+  }).catch(() => {});
+}
+byggArtLista(); rita(); visaAlla(); hamtaFranKalkylark();
+</script></body></html>
