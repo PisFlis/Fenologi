@@ -498,8 +498,17 @@ function korExport(alla, somExcel) {
 function skriv() {
   if (!vl.size) return alert("Välj punkter under 'QR-kod & utskrift' först!");
   const a = document.getElementById("pr"); a.innerHTML = "";
-  pts.filter(p => vl.has(p.id)).forEach(p => a.innerHTML += '<div class="sk"><img src="' + p.qr + '" width="140"><br><b>' + p.plats + '</b><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>');
-  window.print();
+  const valda = pts.filter(p => vl.has(p.id));
+  valda.forEach((p, idx) => {
+    const imgHtml = p.qr ? '<img src="' + p.qr + '" width="140">' : '<div id="pqr_' + idx + '" style="display:inline-block;margin:4px auto;"></div>';
+    a.innerHTML += '<div class="sk">' + imgHtml + '<br><b>' + p.plats + '</b><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>';
+  });
+  valda.forEach((p, idx) => {
+    if (!p.qr && document.getElementById("pqr_" + idx)) {
+      new QRCode(document.getElementById("pqr_" + idx), { text: p.lank, width: 140, height: 140 });
+    }
+  });
+  setTimeout(() => window.print(), 250);
 }
 byggArtLista(); rita(); visaAlla();
 
