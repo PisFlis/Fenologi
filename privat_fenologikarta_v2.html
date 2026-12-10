@@ -9,7 +9,7 @@
   button.akt { background:#ffeb3b; color:#000; }
   #banner { display:none; background:#ffeb3b; color:#000; padding:10px; text-align:center; font-weight:bold; position:fixed; top:54px; left:0; right:0; z-index:1000; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
   #artPanel { display:none; position:fixed; top:54px; left:10px; right:10px; max-width:420px; max-height:70vh; overflow-y:auto; background:#fff; color:#222; padding:14px; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.35); z-index:1100; }
-  #modal, #expModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:1200; align-items:center; justify-content:center; padding:14px; }
+  #modal, #expModal, #skyltModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:1200; align-items:center; justify-content:center; padding:14px; }
   .mbox { background:#fff; padding:18px; border-radius:10px; width:100%; max-width:360px; }
   .mbox label { display:block; font-weight:bold; margin-top:8px; padding:0; }
   .mbox input, .mbox select { width:100%; box-sizing:border-box; border:1px solid #bbb; padding:8px; margin-top:3px; font-size:14px; }
@@ -18,7 +18,7 @@
   a.bm { display:block; background:#1565c0; color:#fff !important; text-decoration:none; padding:8px; border-radius:4px; font-weight:bold; margin:5px 0; }
   .bs { width:100%; margin-top:4px; border:1px solid #ccc; background:#f5f5f5; color:#222; }
   .bd { width:100%; margin-top:4px; border:1px solid #e53935; background:#ffebee; color:#c62828; }
-  #pr { display:none; }
+  #pr { display:none; } @media print { #pr { display:grid !important; } }
   @media (max-width:768px) {
     #top { padding:9px; gap:6px; font-size:15px; }
     select, button, label, a.navbtn { font-size:14px !important; padding:8px 10px !important; }
@@ -27,7 +27,7 @@
     .bs, .bd { font-size:15px !important; padding:9px !important; margin-top:5px !important; }
     .leaflet-popup-close-button { font-size:24px !important; width:32px !important; height:32px !important; }
   }
-  @media print { #top, #map, #banner, #artPanel, #modal, #expModal { display:none !important; } #pr { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #1565c0; padding:10px; text-align:center; } }
+  @media print { #top, #map, #banner, #artPanel, #modal, #expModal, #skyltModal { display:none !important; } #pr { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #1565c0; padding:10px; text-align:center; } }
 </style></head><body>
 <div id="top">
   <div style="display:flex;align-items:center;gap:6px;">
@@ -58,6 +58,21 @@
     <button onclick="if(confirm('Återställ alla avbockade punkter?')){kl.clear();sp();rita()}" style="background:#f5f5f5;color:#333;border:1px solid #ccc;">Återställ avbockade</button>
   </div>
   <div id="artLista"></div>
+</div>
+<div id="skyltModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1300;align-items:center;justify-content:center;padding:14px;">
+  <div class="mbox" style="max-width:440px;max-height:85vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 style="margin:0;color:#1b5e20;">QR-skyltar för utskrift (<span id="smCount">0</span>)</h3>
+      <button onclick="document.getElementById('skyltModal').style.display='none'" style="background:#eee;color:#000;">Stäng ✕</button>
+    </div>
+    <input type="text" id="skyltSok" oninput="ritaSkyltLista()" placeholder="Sök plats eller art..." style="margin-bottom:8px;">
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <button onclick="valjSynligaSkyltar()" style="flex:1;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;padding:7px;">Välj alla synliga</button>
+      <button onclick="rensaSkyltar()" style="flex:1;background:#ffebee;color:#c62828;border:1px solid #ef9a9a;padding:7px;">Avmarkera alla</button>
+    </div>
+    <div id="skyltLista" style="overflow-y:auto;flex:1;border:1px solid #ddd;border-radius:6px;padding:6px;margin-bottom:10px;max-height:45vh;"></div>
+    <button onclick="korUtskrift()" style="width:100%;background:#1b5e20;color:#fff;padding:11px;font-size:15px;">Skriv ut valda skyltar</button>
+  </div>
 </div>
 <div id="expModal"><div class="mbox" style="text-align:center;">
   <h3 style="margin:0 0 10px 0;color:#1565c0;">Exportera observationer</h3>
@@ -285,15 +300,36 @@ function korExport(alla, somExcel) {
   }
 }
 function skriv() {
-  if (!vl.size) return alert("Välj punkter under 'QR-kod & utskrift' först!");
+  document.getElementById("skyltSok").value = "";
+  ritaSkyltLista();
+  document.getElementById("skyltModal").style.display = "flex";
+}
+function ritaSkyltLista() {
+  const q = document.getElementById("skyltSok").value.toLowerCase();
+  document.getElementById("smCount").innerText = vl.size;
+  const sortering = [...pts].sort((a, b) => (vl.has(b.id) - vl.has(a.id)) || a.plats.localeCompare(b.plats));
+  document.getElementById("skyltLista").innerHTML = sortering
+    .filter(p => !q || p.plats.toLowerCase().includes(q) || p.art.toLowerCase().includes(q))
+    .map(p => '<label style="display:block;padding:5px 4px;border-bottom:1px solid #f0f0f0;cursor:pointer;font-weight:normal;"><input type="checkbox" ' + (vl.has(p.id) ? 'checked' : '') + ' onchange="tVal(\'' + p.id + '\');ritaSkyltLista()"> <b>' + p.plats + '</b> <small style="color:#555">(' + p.art + ')</small></label>')
+    .join("");
+}
+function valjSynligaSkyltar() { Object.keys(mk).forEach(id => vl.add(id)); document.getElementById("vc").innerText = vl.size; ritaSkyltLista(); rita(); }
+function rensaSkyltar() { vl.clear(); document.getElementById("vc").innerText = 0; ritaSkyltLista(); rita(); }
+function korUtskrift() {
+  if (!vl.size) return alert("Kryssa i minst en punkt i listan först!");
+  document.getElementById("skyltModal").style.display = "none";
   const a = document.getElementById("pr"); a.innerHTML = "";
   const valda = pts.filter(p => vl.has(p.id));
   valda.forEach((p, idx) => {
     const imgHtml = p.qr ? '<img src="' + p.qr + '" width="140">' : '<div id="pqr_' + idx + '" style="display:inline-block;margin:4px auto;"></div>';
     a.innerHTML += '<div class="sk">' + imgHtml + '<br><b>' + p.plats + '</b><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>';
   });
-  valda.forEach((p, idx) => { if (!p.qr && document.getElementById("pqr_" + idx)) new QRCode(document.getElementById("pqr_" + idx), { text: p.lank, width: 140, height: 140 }); });
-  setTimeout(() => window.print(), 250);
+  valda.forEach((p, idx) => {
+    if (!p.qr && document.getElementById("pqr_" + idx) && typeof QRCode !== "undefined") {
+      new QRCode(document.getElementById("pqr_" + idx), { text: p.lank, width: 140, height: 140 });
+    }
+  });
+  setTimeout(() => window.print(), 300);
 }
 function hamtaFranKalkylark() {
   fetch("https://docs.google.com/spreadsheets/d/e/2PACX-1vSvh4g0gXVRoktSfrTZtwwjncSnFlRp9Tirfcsv7vSCu48_qEzYcnmI40ykdilGU1X3QOITcSX9TJ0-/pub?gid=1550160378&single=true&output=csv&t=" + Date.now()).then(r => r.text()).then(txt => {
