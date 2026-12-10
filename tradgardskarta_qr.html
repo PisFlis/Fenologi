@@ -1,177 +1,267 @@
-<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Min Trädgård – Fenologi</title>
+<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Min Trädgård</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   body { margin:0; font-family:Arial,sans-serif; }
-  #topbar { background:#1b5e20; color:#fff; padding:8px 14px; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; }
+  #top { background:#ef6c00; color:#fff; padding:8px 12px; display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between; align-items:center; }
   #map { height:calc(100vh - 54px); width:100%; }
-  select, button, label { font-size:13px; padding:6px 10px; border-radius:4px; border:none; }
-  button { background:#fff; color:#1b5e20; font-weight:bold; cursor:pointer; }
-  button.aktiv { background:#ffeb3b; color:#000; }
-  .pop { text-align:center; width:240px; }
-  .pop img.artfoto { width:100%; max-height:140px; object-fit:cover; border-radius:4px; margin:6px 0; }
-  a.btn-main { display:block; background:#1b5e20; color:#ffffff !important; text-decoration:none; padding:8px; border-radius:4px; font-weight:bold; margin:6px 0; }
-  .btn-sub { width:100%; margin-top:4px; border:1px solid #ccc; background:#f5f5f5; color:#222; }
-  .btn-del { width:100%; margin-top:4px; border:1px solid #e53935; background:#ffebee; color:#c62828; }
-  #print-area { display:none; }
+  select, button, label, a.navbtn { font-size:13px; padding:6px 9px; border-radius:4px; border:none; text-decoration:none; }
+  button, a.navbtn { background:#fff; color:#ef6c00; font-weight:bold; cursor:pointer; display:inline-block; }
+  button.akt { background:#ffeb3b; color:#000; }
+  #banner { display:none; background:#ffeb3b; color:#000; padding:10px; text-align:center; font-weight:bold; position:fixed; top:54px; left:0; right:0; z-index:1000; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
+  #artPanel { display:none; position:fixed; top:54px; left:10px; right:10px; max-width:420px; max-height:70vh; overflow-y:auto; background:#fff; color:#222; padding:14px; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.35); z-index:1100; }
+  #modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:1200; align-items:center; justify-content:center; padding:14px; }
+  .mbox { background:#fff; padding:18px; border-radius:10px; width:100%; max-width:360px; }
+  .mbox label { display:block; font-weight:bold; margin-top:8px; padding:0; }
+  .mbox input, .mbox select { width:100%; box-sizing:border-box; border:1px solid #bbb; padding:8px; margin-top:3px; font-size:14px; }
+  .pop { text-align:center; width:245px; }
+  .pop img.af { width:100%; max-height:135px; object-fit:cover; border-radius:4px; margin:5px 0; }
+  a.bm { display:block; background:#ef6c00; color:#fff !important; text-decoration:none; padding:8px; border-radius:4px; font-weight:bold; margin:5px 0; }
+  .bs { width:100%; margin-top:4px; border:1px solid #ccc; background:#f5f5f5; color:#222; }
+  .bd { width:100%; margin-top:4px; border:1px solid #e53935; background:#ffebee; color:#c62828; }
+  #pr { display:none; }
   @media (max-width:768px) {
-    #topbar { padding:10px; gap:8px; font-size:16px; }
-    select, button, label { font-size:15px !important; padding:9px 12px !important; }
+    #top { padding:9px; gap:6px; font-size:15px; }
+    select, button, label, a.navbtn { font-size:14px !important; padding:8px 10px !important; }
     .pop { width:275px !important; font-size:15px !important; line-height:1.4; }
-    .pop strong { font-size:17px !important; }
-    a.btn-main { font-size:16px !important; padding:12px !important; }
-    .btn-sub, .btn-del { font-size:15px !important; padding:10px !important; margin-top:6px !important; }
+    a.bm { font-size:16px !important; padding:11px !important; }
+    .bs, .bd { font-size:15px !important; padding:9px !important; margin-top:5px !important; }
     .leaflet-popup-close-button { font-size:24px !important; width:32px !important; height:32px !important; }
   }
-  @media print { #topbar, #map { display:none !important; } #print-area { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; padding:10px; } .skylt { border:2px solid #2e7d32; padding:10px; text-align:center; } }
+  @media print { #top, #map, #banner, #artPanel, #modal { display:none !important; } #pr { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #ef6c00; padding:10px; text-align:center; } }
 </style></head><body>
-<div id="topbar">
-  <div><strong>Min Trädgård</strong> (<span id="synliga">0</span> st)</div>
+<div id="top">
+  <div style="display:flex;align-items:center;gap:6px;">
+    <a id="menyBtn" class="navbtn" href="index.html" style="display:none;">← Meny</a>
+    <strong>Min Trädgård</strong> (<span id="syn">0</span>)
+  </div>
   <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-    <select id="artFilter" onchange="uppdateraKarta()"><option value="">-- Alla arter --</option></select>
-    <label style="background:rgba(255,255,255,0.15);cursor:pointer;"><input type="checkbox" id="doljKlara" onchange="uppdateraKarta()"> Dölj avbockade</label>
-    <button onclick="nollstallKlara()">Tänd alla</button>
-    <button id="btnLaggTill" onclick="toggleLaggTill()">+ Lägg till</button>
-    <button onclick="exporteraNya()">Exportera nya</button>
+    
+    <button id="btnArt" onclick="toggleArtPanel()">Välj arter (Alla)</button>
+    <select id="kFmt" onchange="rita()"><option value="dec">Dec (59.36)</option><option value="dms">Grader (59°22')</option><option value="sweref">SWEREF 99 TM</option></select>
+    <label style="background:rgba(255,255,255,0.15);cursor:pointer;"><input type="checkbox" id="dk" onchange="rita()"> Dölj klara</label>
+    
+    <button id="bl" onclick="startaLaggTill()">+ Lägg till</button>
+    <button onclick="expNya()" title="Laddar ner en CSV/Excel-fil med alla nya eller flyttade punkter">Exportera nya/flyttade</button>
     <button id="btnGps" onclick="toggleGps()">Var är jag?</button>
+    
     <button onclick="visaAlla()">Visa alla</button>
-    <button onclick="skrivUt()">Skyltar (<span id="valCount">0</span>)</button>
+    <button onclick="skriv()">Skyltar (<span id="vc">0</span>)</button>
   </div>
 </div>
-<input type="file" id="fotoValjare" accept="image/*" style="display:none" onchange="hanteraFoto(event)">
+<div id="banner"><span id="bannerTxt"></span> <button onclick="avbrytLage()" style="margin-left:10px;background:#c62828;color:#fff;">Avbryt</button></div>
+<div id="artPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong>Välj arter (fritt val)</strong>
+    <button onclick="toggleArtPanel()" style="background:#eee;color:#000;">Stäng ✕</button>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+    <button onclick="snabbArt('alla')" style="background:#e3f2fd;color:#0d47a1;border:1px solid #90caf9;">Visa alla arter</button>
+    <button onclick="if(confirm('Återställ alla avbockade punkter?')){kl.clear();sp();rita()}" title="Tänder alla punkter som du bockat av som klara" style="background:#f5f5f5;color:#333;border:1px solid #ccc;">Återställ avbockade</button>
+  </div>
+  <div id="artLista"></div>
+</div>
+<div id="modal"><div class="mbox">
+  <h3 id="mTitel" style="margin:0 0 8px 0;color:#ef6c00;">Ny observation</h3>
+  <label>Datum:</label><input type="date" id="mDatum">
+  <label>Plats / individnamn:</label><input type="text" id="mPlats">
+  <label>Artnamn:</label><input type="text" id="mArt" list="artForslag">
+  <datalist id="artForslag"></datalist>
+  <label>Koordinatformat & värde:</label>
+  <select id="mFmt" onchange="uppdateraModalKoord()"><option value="dec">Decimalgrader (Lat, Lon)</option><option value="dms">Grader Min Sek</option><option value="sweref">SWEREF 99 TM (N, E)</option></select>
+  <input type="text" id="mKoord">
+  <div style="display:flex;gap:8px;margin-top:14px;">
+    <button onclick="sparaModal()" style="flex:1;background:#ef6c00;color:#fff;padding:10px;">Spara</button>
+    <button onclick="stangModal()" style="flex:1;background:#eee;color:#000;padding:10px;">Avbryt</button>
+  </div>
+</div></div>
+<input type="file" id="fv" accept="image/*" style="display:none" onchange="hFoto(event)">
 <div id="map"></div><div id="print-area"></div>
 <script>
-const BU = "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform", EL = "entry.1827591463", EA = "entry.2074728736", EK = "entry.323743149";
-let punkter = [{"id": "0", "plats": "Äppelträdet vid altanen", "art": "Äpple (Malus domestica)", "lat": 60.159976, "lon": 17.508052, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=%C3%84ppeltr%C3%A4det+vid+altanen&entry.2074728736=%C3%84pple+%28Malus+domestica%29&entry.323743149=60.159976+%2F+17.508052", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFUklEQVR4nO1cQW7jOBBsmQJ8lH6Qp9A/C/Kk/YH0lPyAOgag0Yuqampmj3NYQ4M2IXgUxTqwprtYrG5mcvuz8bz94Qtm7zfyYWXe8Fkcw6zaspVW++K2uLfKh9ZxVX699mvO4/aaNyoB2e14eLN+fNqy4TfHY1ptPqa+bHciBjzbhefxiriqZrU0K+OmW+1mtngHaHzIkNN3csdVjOfHFz+30nZE0fdkiLEv9y87psJU/Rvm8f+9Mf/3x93N5u7W1uda7211s2n552e250ebrzyP24vecAdBIfuWzY5Ht/25Vm/2s1Y7pm717o64Wrxfeh4veGOfpgm8dHzevz9ns/n4vDcEHD/r/fthB67nNE3rhefxAm7XAB3V0hBOvCo532zZuljdY/Ts66AV984Ug34APoBO6SmJZTa+ds153F70Rmm12z4fj9LqtO7dbIYQ3cVj8/Hoy9aXr+LbM3kONgaMMo7KCgG2IN2oEyoRq1DvCLzM+soABaII+VVaLYwl4eMusoIWdSrV7Fg1BBWIiPs+SXTQlEh+8JhBvQPA1Fg5NssOysIllISY0MMN+EqRlpnbDSgtzL4RRdw74yG5a2OSbn3ZGHvJ48qLM2zA5yIrEjsDTMGm+0JUc2O10bYCOPFJuBRRDCckaWn6Tm6sGjmK+RXaQL+gJ4P0xGposWdMjpWf+2JwOEGziDEkneBy7nEgIVJj1fQJ2SDiIkHROl42ySobN1gIcudgEVza+i1R2EHewaUR4Vc8wq9yY8VB03gwEjc40FpcB7EIEkaQfHK+akAJSQfZAHbipTWRHEXiMhJa9rhqcREuXSE+VfYK4nKSf3KsXPoKaAAZ1Ae1OJLHFHKsDwq93Fg51zvxVT23M9okyquJTHRG1y37OlgkGPBAVgxWvbETlFeDkZuvboaqjfXjYWZ3LojTanfsa3Y7PrkNhH74mVCGBnqXncdLuL3jXygEjrBl5MlIwI/v1txxZb+klJo9qKlCoofJIEKrcm+S56Ch/FzL9zSbPVcrbXdUBvfi24zsm+bjgboh+0OuO48X7Z0r7WLaenJH40mshmJ1Z+z17B6yRSEVA4aVbJkzAdUkg5EeKyNT0dM7qznhOQw7dNOGMbu+coYN1j7ElRrSsALKCOU92H7Rgph8HdxEUMNqOEvz3EdHFXUb/kz6uFqCoxg/yj7soE8LQgWd/tZXLTY15HbVAaNko/F7mHnyuGoUnNEto8qX1j78yAY2+Veb4i01Vk6+Uh0nFr4wAKXkz4qq07RJjVWLNS5gESkxiohYVAy7mkCSY+VCScXBaNs+u2Lki8o4tbe+8pDlcqvi9ER0xUQmygO0t75y2QuBj0qrQe/UotJX5e0zGBtEGT9y10NC0LP6ja9q9P4lXwebDAQkoPr6tCBKfKoJ+eSrnhwrlyAftufgqLMZUoFXuFxmr3k1liEYWmGBjkIhxbxEhf/aISavpXp01erY4CikhnQ/DZkuOyu3vjLiEA1+eBbn4KIeHdbo9q6letARMKLRhxvFkhqN6JS6sjK7bm9yGDCiK5uNtVKnoiyZpf3dz9DYWEVwIgflXA0xH+3HxpGc2zW4caYnoy1PlHLOYn2P4k72HLRgqrGDVqkimv2ixcj5JLe+usU5+mP6+fi686QzTl+ugEXPUT/lWV9p+OvO4zX+lak4GK1EMtjlYoX9PuqD2fVVC6xE7Eq0OIg6/pZFnFT1ty9az9O7v44Njj7b04goJK703F6jhDoOmwxvIaR7+Fc+fOZr5sfthetgizpXqNNRoKdTGjtBl7F8zXncXvDG9P6bTn/5/+Dtkm/8C3nTpCAXSbVPAAAAAElFTkSuQmCC"}, {"id": "1", "plats": "Äppelträdet vid staketet", "art": "Äpple (Malus domestica)", "lat": 60.15979, "lon": 17.507683, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=%C3%84ppeltr%C3%A4det+vid+staketet&entry.2074728736=%C3%84pple+%28Malus+domestica%29&entry.323743149=60.15979+%2F+17.507683", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFPElEQVR4nO1cS27jSgxkqw14Kd0gR5FuFuRm8lFygACt5QBt8KGq2MrM7GYxfh7QQpDI+gARU6wuFqkUtz/b7tMf3mD2uiNjrI5SSrmY3ct2L9vl2ACexS52s4NHeN29bLiubE/7HH//DvO2unv1vc/ube2z17Z6W83W6ruO12YdH3nBcz7H9IA7LmZWbLVjq1/bbW5lvvUDuKpfiy3tR8H5Ojt+Hkv9etbnmB57x/xhSsC3D37c+7HZ7NW9H1tt/9Nv9WQ5aLbWZtV3m3d8RDLiFJLRHUFD6JCJNXUOTgiX79g9Nm92f9u73e4LKOvHYpejdLOrI1A2e3/q53jAHbdSihnQdTner5/b9fP92kBkV6BrvX6+IzeP7V5KWZ74OR6Qg9qQg262drPOTGRukrWYoWbIR3fv2fnKQOCkqW5rEBSQhvQEZZG74rLUuNpP9vYGTdXnnRJLgcI+kObQWqCs1Lgy6QHkF9gb6yAwJj5H6u3SpZ1nU8fKncEhZqQTiCjAzEVWVOwuNssdq0ZqmgEe4UdYIsOfYLPzVPJYObGEFZDs/cuaiEvAV53BzM7t7ayXkXp9ZkoiPoCTWB3kP+8IVHJcOchKUSKcUOzIeRBfSUV4A3EhgMk1gw2mQtAApwhgA65EUxU1DqGV3b/aRUciKACJOXgKUQkte8XKaSCIzANFSEOlJKEFNqvaT85XjYKT8kBpqPUuQifb6uSr7LFaT4VQQ4VGPoqvyGAr10ReltxnaAiFSS0wOCM+4TaI0yq+knO7ibRpJnAFVC1DFElZccdfuHJaVaygERAa7Awd9mEyKGKuGCbXV22Y6kIO+RwigbVP6HZW0FFfJ68HHZEBnMhOI+kYNPFVSAiia8ruIVdpTgotSVNpKlbN0FdGDzn3OjgZujamDuDF1n5sZWFXYv7QQTadrc97WagonvY5HlIPOuUoZcMwr3CGioum37h2zY0rY6zoX8mKGfUgRRe+lInO5TL7OuixzEWuMd3U5xq+MbYaF+TGVQt9RWVOy51KPipEnWXQAnvZY2Xf4iEsPmxnAqpXiC15rJyTMHKrwnvBdzUKpef72UDMrq92VYJyseRTRaM5ptSiGW2v/qAz7xgf4Qf2gkBFjOm4k6xeuLLRSMWmFiorGhaAQfidi2N2fdWEIqSeetBKQJlX4bePdlh2XDUKTtp9ITtj7aNoVxNfpbRGGnJze4+6Jgx2ujH02LkyDv9qDwc1N66MKJLJoNkYNXQGn0cD0dWemLL77a5RNPnqYVvR6ONElhbKrvScsve86mgxR9KRuxS6IPxZnvwLV6tKPznJ352v+Wd9tcaLFdnnZHZGBqw1hKj/1uLppKwXrirDFZ36eB0AQlTx+Xll7Mk1Q4t50XidhACT7Dzni2RwGdGVO1ZryAPJ9Vj7NLHG7qreOsGWHlc+OjXz95KnjBsDM7/aWdMD/oLTE+sri/m90Rw8zRn5Vxp46K9eqsckg/gqVkNiKaw/texNdlZyvjJpTqWecHWO84mypEv7a769xbuBIvmYjUEU1coZ48emMfj0fOXhG8sOlUVzDr3L/XN1dtLnoElHMcvOiuZ8SUeSvofEysxXU7DT8X5/+7i2mwpnTDhoZTyKXoK+EmOA39M+x2P8K4sus/yrc54hqIw2oPFIdn3VFKsgdqWe1j5Nr43RtZW0ljwHx3a86x2lyjfE78vt2uzabn32stgFM0W3f+I5/nIfx9VoDlUwvIUwrL7fm/DcuLLRZda/FFBPJ8rAk69Oq9lSr4Pl9T+d/vG/4PSUd/wHs1nH5Rgl3XUAAAAASUVORK5CYII="}, {"id": "2", "plats": "Syrenhäcken", "art": "Syren (Syringa vulgaris)", "lat": 60.160051, "lon": 17.507618, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=Syrenh%C3%A4cken&entry.2074728736=Syren+%28Syringa+vulgaris%29&entry.323743149=60.160051+%2F+17.507618", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFO0lEQVR4nO1cUY7bOgykIgP5tG+wR5FvFuzN5KPkBvJnAQUsOEM5+1vgvTy/0kawdbI2WrPD0XBIJan82fG6/eENItcd8WIl2uxnVsNXbkVbyaraisyqWu23c1XVLgWXl37O57h95o6iFqhNW+kir68q+/paJLdt2te0iD7XtGyMp4XutM/xkTtSWgVhSYtMe/qFQL2WInPNWl9Lya1MIrKn6dTP8ck7Nv6RG1DUNtkfgNN339fc/pm/4y+5Y65Zv7WV9GXc9UoPRK8Qb6+v+t/8q87F7UVVM8jKXrP2uXYp2kRB8n3WrP6yt+d8jttn7thSSiJyb8Vez/X+fNybTFKmfZ1E7k9jM9nXV0ppOfFzfABXPCAVsmHJdAJwBZEAjIGsCi/ssXNQXF8hDWeLFUSXfW6hG9JLcFnsWIlRFsWnKU/tBic7R6CqUdlcO/SDsVnoHKzIPoON0bhRPbgdKYnUq8RYn+0kdqzU0OLRwII4q8yVNQ7IClWPWib28LFSi4ZjiUjrnptHJEXEIhYeV5WsDmry9Y4nVFx2Ar5yEN6ia1GRoRl+vPVlUas4t1+4UlgxxI8xFTGGBdE1VTbRZSrrWge7ySfJwM9BXBCoLBJNNmSWQuFzsBNRRlBu6NkPULrlI9Wp2skVqwxEWYisTLYTLH/DFGX5owa/8JqhspChiBrrXT2KQZQ2FWLV4Nej6/YKUNkJykNkJVPSLBpXodnSMHisFE67iagj9ajYfUGEylLI1Oixas7nthTSjfFkhCJFpcPyp7MCukXHlSIspHf7FOKTv2LVnNH2iu2LClxiWweZiVgQ5e0qY2UkWfXLZ1BYCkhAWAqUCtDqjitKCL38K30LhsFL3oxmyQwJCjPQwRa8dm6uHFgds94ZdbSjq4PKwvsMQgeG+HE4WRSNryDp6bcLmT80rpQLHLoPQxgYR1F0DVZXwC+8blfmnUtQqgU4MDSygDHhNbHrwZtgVqFLSV81LXJ/PvLT5mQYIi6Ow2wXUxRnfY6PzV/JTxvZ+Up+yqp88ZW4ZhitHFrH5uxRrpPHDidZg3t9arKKbUF7z7DYATvL0tMAJuiCxeYr8c4yTSp0lgkqDDZ4eUh12i9cKRrxP9gbHIWIMQdHQ6cjSQPj6ib7YxL5tWzsL9vIaEr359rnb21ik5CyQaYKQ3fa5/jMOtiN0r19wxoZtTMrQVdZcs1+CLkdURrzDHh5F5UtHhzVC8PYNY68m4Cuz7nqeSTHPEOHlogdq/rT/6QtQwPQ9RUbPQ15Gr52FkKIYQHDs89FacraUMzICu9fKT2EQVOgcaYeXaz3mF+7+oN1EBSc9pF9SNDh7/l8UXB9JRyDYXti6E9vMfsFDrnilWPw/uDsaorgYVfiUFyjmhayWehYqfcHrQmIwvAgc84ajf1xyvGG2LGqnOgDit6+KOmL6cmgdTo2wWucmaNWSDF0n5FxXPt8A6ZSXF36SsaOVJY2tEbH5NVwIcqlr9QddfYHjxYhGf4Yj1R3ZoLzVfOOvDvto7Tx5g6iR30lV3+QB8icGcew+OJI0T60fWzNcJM9pZQmOntpFSkTKppJtrRw/5ediNgnr9D7B2++j972zhe1Pc6ryDZxj6oVNZvlJjZdkrvO+xwfmusrY3wdIzGgcX44ehMF1176qhyCaljKwI9voBg7KRpmI4PzlR9F9rXPdUKlg69osB3QadmU25/nym+0OPtz/NvzVzqG24/tEqPkYSPsaFhoaFyJf58MFAIlKPei+qwRVMRRYktoLZqu73T6n/8P3k55x2+IGbavLV5XGQAAAABJRU5ErkJggg=="}, {"id": "3", "plats": "Pionrabatten", "art": "Bondpion (Paeonia × festiva)", "lat": 60.159924, "lon": 17.507979, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=Pionrabatten&entry.2074728736=Bondpion+%28Paeonia+%C3%97+festiva%29&entry.323743149=60.159924+%2F+17.507979", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFUElEQVR4nO1cUYrkOAyVy4H+TGAOUEdxbrBHKuZIe4PkKH2AAeezwUGL3pPd8zssFNlVinQonArdUUtPT09yJZU/e52PP7xB5L4jnq1Eq51zLW3WrFubtyYFV0pWzbXkKrYuvthC26oobAKjFdVN5k3MbmY6mVWrGa3BdFqj20rEnIe2ynCzhks0jl3SjZfM/a75HI833jHr+dzgVCrz9gHvOtOaFjOgHC/a8N1/1VX9SubNQmxWM06/lNXypLncrOH9ShyvEG5uOhiNIWlQb4cCvoLj1UNkTynJsU7Ihnb+fE0iE5zt4/OFY5VjPVOykLzsc7whBv1FsDIMV4u777Souhmki62ramC/EgsrvGmzNjAECz1bgH0q1sUD8+ZXGfQJtMrQCSTB7Gb8ypgD/U2A/7H9Si3uyD/FDFXIqUjUG5IgY7AZgpXgtlIjoqxonB506xGsGJ6bRLfVQ6Sczy0t5kLnU5EHV6fux2s61ibF8iBe7crP8ZY8KATzDkoGX6RVrGusoNasW46eBx9yJBH5MFCCay3lTCvDbRL5WuwQka+0novYpas+xzvumFXr/vXUhpRHR5JjTWk1LooaJ9d9gtfZ+arP8R5sz5b4ivEBL/ooWFkwyoi+yvIncgyKy1NmJWPmbZTMzIOAL6J6xsdC20rdr6C6GMizcLbDChzgea+mY3MGgcgAisV8R61v3mzRyZVZTEwXhWgT3K+UtNN1Y8KUAxSNCYuxMAxtq2pEnYaisGA4/1vVQ48SW7nxSr1+QbOmqwqkCqwHcWnuEkRsv2qmvaA0BkDB01xzsDM6OI0Fzp0HK3s0Xua4X4EwUG0Ac9iA/7E5QzWMIr8a514Jgm4B/DPLxuh+pda7YROHxACSMrQsUlAw0mqGujlDG+wdzIrRx/LZA7A3v6Jz0epdZr4Z0jHbE85C/TPBtT5BDciuDQwFDZmGQoVIsNqYK833QutXK7qBEN5NBd3T82fDyvn8eUIvbejRT7K3I7J+Jd2v6E5GElhKe35E6xmafGEHP7BfyWjHjzzYsd1eDEPLhpUt++C2Eqedpi2gdu5Ei+zd+4Mz66DYtlJnCCycmRP7rBoIFcUrvTmD0FZ99NHCcPTrya9YATWshK8HlY1mBl0PQPc076u614Xn7dWVT455OCPl1Ee3VS+C5Nb6MiB91MsdtZAfEZuYeRCqf6GxvXKwiszcFWOziSO8a8syhkCu+RyPN91xLvt0vDBPq+eyc170o5Z2pC/rNdvUn9jYg57R5/o26gzenvAKmoNYZKfcI6DsWQT2K2GN4xTdDygzHKwlzhPN8MnAtpr40378vS5i0x2LTL/KNEv+9Rculaxy/qinjRgt90xRg8w+wrAPNvTB0YHzFU38a/7PH2+sBxWNeBjqtzqaedDEZAF8Rceryv4piToJlcsOLvSNaYcZEk30eQZ19PbeFgtAuhOa9UR1pMLgtlLOWQGvBjfgPMP3eIzc9aBwwmrMDg1VoW9rcnUr37Nqwk6N70IlpMPNfFMAZAdsPxF28GPjVXUW6tviKK1/Tz/28eMZ+lVwbK8Y/idtgAjDSplpkVuePRjl1pDx6rO1I/TYnmA89h2FJbZfPeRIKaVJdogJmLkCUbeOYS3TkfLnam+EK9d9jrfcUUYj3vqqx5qWnS1U2wKA/c7cgdL+xe/4f+13LkR1YtTo5nj6GxMOwblo7d850Ks/upAnQeAY1WONrouK26onQfYmOmcYO1WFknv0erByH71/14fv1eVoH92sMyuhABicXwkrPux9ZuOGkx4+B/LdTtXQMZju73T6j/8HH5e84x8erJnA0nup5wAAAABJRU5ErkJggg=="}, {"id": "4", "plats": "sälg", "art": "sälg", "lat": 60.159732, "lon": 17.508006, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=s%C3%A4lg&entry.2074728736=s%C3%A4lg&entry.323743149=60.159732+%2F+17.508006", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEQElEQVR4nO1cQW4bMQzkRgZ63PwgT1F+lq/JP5LvMljMDCnnVCCHtm6ZxWKhrnUwpiRnOJRzuH3hur98ZbfZ9/b/E5nbcRzHxa52e+fCLrfDzC78+P56vdj1eDVsOt6f7bv/zu3ms7t789EcidWmuQ93X+cw62bdZ1+nN3csiiFj1jcgerlOAOU+8H6and6mtVrIvHxa9+P1aqcvsx/T7kifj/vbuL+N9Re+zPNs78fxvm7vbdrF+v3AYtl1oex8/PEv80x1ZnZEC5NIt1nnYqjIlKwzxsLbf30brmLI6GIddkQIqm5DFOEjVN0ztoCwynGTiYnA1KQhw5uxiFVLzmrVkHH3aQiMCemCNV4OfoQiQ0mDbShEtZAZLLzDkURYgKNP3wvpGaFUC5nJUCEOqCoheoez8KK2GKIoPi2HjFHrogivE+WlERPWZCQRCZ13sWwyoAH6prpjzBjkDesPgkcvy8WMg5ql6AgRqMoZQgFUEFPFOtNIPUQGVYVBgouZBXB0l+OmSXDIShJ7dg49IWywDo+iYMwsqlwRE/ExKmG9h/ZDzFDYFEPG1BGIu8FK0SuhICNUoGpCCRdDpm80WF7w9BAzO8VYpetx0wrDAXfU4RNJFAow/T3kVDUX4kRrIBwULZYOcPg2qDysNhX7JpeqEUQGexyIJVtlLJWrwC58tq5bJ628aBx6Mng1ZHpqvMgmyRtPVsqyU7DO9LRl8AwZ7KzAsiY4WIl+s1qdMZA1LXHaemyd0iSXO4EN5Ty9uT0ZEjdHco3VRjETpoRUX7GY8WyrowUgFBEtaZ7zTTVkPO0X5VQkjpGhwr9KkqqGjGcZYReJDDJNCmheabpNoIrFzHz4vbwQIRbdU7RR6ijLcdMkWasdID5iaqOGyciRQVG0zizmTmjdU/YviWkP6arFjMP+3a0lPZkRT2WQuoaCFXjGvCBPPtDtnHj5sIV3ZpXLJtNQSaNbgWAaxm1/pqKeGZoRSM6JjFb6wFpIAJfLJl6WYcNG0iOzOLHl9J8dRLWYmTGOFGtr8LQilbBg18A2s57SW0wZqFxNVejVbGJSFMXOYnXGpOU0W+FgpeVUTk3lA6hyDrnrwIxkjPi6xbHG0HgqPrWQcVkxoOnsKDtPTePWSE7HAMrGzBJBy8qbiQZn3LKwynGTw4TJsxDQuqIhp+pjKsF/oPYrhsyMKX8qvZg3rVA4cS5Cc5ZiyBjZObJJTZORjDiYk+2pf3pFDXwChG3lmSpMOBJxQrhczOgKggZ3hw988sAVJ5VyIcohM/FM6RtXS6D2Uc9WEZnO4zEx3RY7N3J3KOQ9O6hWZ2aOkwjOJyXjnKogchRX9ZRej18LxphyW50ut/xxrqZozNj2e/fEv/Epc0aHPKsh47KqHmfFTQkV9J0RVS9mTD9GzuE1a4vlOc/8IU9Q1VN995ffuv34/usH/8J/08szbf8JR2I7jQEeqckAAAAASUVORK5CYII="}, {"id": "6", "plats": "hassel", "art": "hassel", "lat": 60.159792, "lon": 17.507561, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=hassel&entry.2074728736=hassel&entry.323743149=60.159792+%2F+17.507561", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEYElEQVR4nO1cwW0bQQyc0wrI8w5IAS5l3UFKClJSOjiVkgICrJ4GVmDAGfKsVwA/bCihF4Jxku9xGJNDzpDyYnjDuZ3ecjfwefv/iAxs+M9me7N9rtZGn+jNP+xYbaL7r1dFVp+1kOlmDoium+1GiKaj0dvoNrojZuYXxZABg8QcE0cDwFw9hMx2/3x48LQBD6eHevbTu95+zot+/v1s128GLACuz9h+LujzituG+fVjHub0iLev++3Jlg3n67OjBLRf3ycut6f9LKr5yId5KJ4xT59mOzyPrHlawS8GRDIleQYOwuh/f8FPMWR0iA9WJ2EnW/NqJUImOcepWbWN5UllyA+bGSWaSpV/Ui2bVnNM/EScTJGMV211fWz8ymXTLuJV9+IR4v2MMWaYX0outX/Vsml0tnlOMjPya3dAvPvdJ7wHjrfFsqmxy8URISQckoxHEVPMc61c1TamCWsQIySiCMwvlS0PG1BAFavak1o7hTYIDgSOX6t2G5mnGM9M/STlTk+ojpXlO6yJnchUrNotzQcBojyCA5K9n0PkGVcMma42hvQikkHwMGsTcyr7nHq6CYwQmTDZ0uwq1snDBTs9U10O+45YzfSy5t095ZAZNH4lBMgnzrSrEw6FgzMw1ST7wGpae3iQMF+iXpvjI9EUtpWkdy1khtOsQFAZiqoNym0Xm4qiev1MHvKt88zRGBvfUjtQJlRDZni+kGRiQHCQj+XsKd5WyyYLh4q6gOqJJTt0E7FyIuL4qRYyQxlEv1ckw2EBTfKQTjweVMWQgaLClREntvSy7FUvMJZK+jPdh7a0weXSMKc6gXrV4CKiWsgYZVEYVjKBu2KGbZ5VjZkTC9Nl2fzNbbvYuPjF4iPcNvCFdhZwWTbS0cM9+7urA8tO5mCeqQmCCFmNX73a1GJ04hdEA+zrNErg3Jbk3IrqJhxQaBhnycAhM0sig9ggirCJBs9icJCeeTUGhqpSKEctnkUP4/Ejf4/rEDQ8i1VtMI9kXgkBI1zysoSMRES9qt1fNtyW7wBeNuC6KGz8ev3BLaPnZbucH/HZ3zdmWi4/RJywHsUKBGknGuNy2WRMlhBNaeVBk25REGdPnNMVY+AZ/kzIBDnARqxkBWs5reAuRDt2riSauACgua12inxfmpPKinPtkYsiKuLgDIXkk81MPXVgR/+fnR49cztEQa5Sl0NmaHlGrYtmKz3DRnPtiKVyPvBgMGj5IcaUXWtX/mt+rgWbgjHTjgXp+IpBD/uXooATFr0qxoxlmc6FtC5OlnpSbSrY6Zm8zbvpP9Kz0lgh0SuWTTqpHxUhTRNbVa6Yehfs9JAzgrQ0Y2JL4mX5jmpVDpke2URkFEGNuxCRRLFaU9C56lpQDIcqZ5SIgAm7hqcoMo1aUhAhvy0Y256UTuVq0xAyfvQNyruqbazXQcLFPD0cPHOog9i3B9XTHT/XixloHKkdRfkzM4lXc+38Qm4pZJbP/37wL/yZTo90+x9vpxDd+sEeNAAAAABJRU5ErkJggg=="}, {"id": "7", "plats": "blåsippa", "art": "blåsippa", "lat": 60.160029, "lon": 17.507671, "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=bl%C3%A5sippa&entry.2074728736=bl%C3%A5sippa&entry.323743149=60.160029+%2F+17.507671", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEf0lEQVR4nO1cQW7cMAykLAM9en/Qpyg/C/oz7VPyA+UYQAsWM0M5ORXoYQu3rBBstl4f3CnJ4Qy5LW6/cR7b79xt9v/2fxEZ84HX6t3M5tHdfVqruNjscPzoDU6buZBp7l5Hq97rsHl49T4Pn8RkWvO46D7SIWMMEgc4gGgyeAzxA6wQVIfXYfgoIzINUPAVaWVAIwLG2syIzBa/j27vL4+b+durWdtx6W52f9xs//MPc6k645/pg5xyBomj8M6j60q+OmPgptF+/WM4yZDRQZntEz8RLXXgo69xBUK/1LNvT779/cXMdhC0fRtRVR6lPL73Ul6QX0i0H7vdy+1yz/50bjr6/BI/aO14VHbIVmr2smVTdzAy2mAWW6J0LHwOd8SMM9dSZZOhwUNJ6Webx6rSCZc6GXQ18cdk3DTtTJmIn4lmD4CImBA2RCwXMi4VGaHCNwbRRJQoqQKodDHjgEUqUn0LosWhFAITCu3q0Ji5kBkQkmQoQBT4HPQfQncj0WhTJIuZIWISB0EgIIoOB09JZlI7IGYso9Z2ho0YilXF5NXIjmB+kbnS6aYm8yEEFOsw/D3xNaOIZScdMjMcGDh4BMRE2aGnUGTQ+CGckrH2ZIFVtEAdRBKdMjNEZzJFaUoZtSvMptXYHMCKVQiH/V4yZJy8TPNBfZ0Y3NQYM2AYRXxNVmecjCxxxO7FVqcXAkEX0yHjCg8OVlb6+ImJxgrB6emQmeQmlWJ5NZPe75dqE21PMmQ6bavQ1BDUdGbE1JJRGlmmY+1B3jlzB8TdAQtdrDCHlyORDRmXebUscTF45XvmFNs8XsmEzGZH3ymUys0eN2TNHoO5Mo/+cbvvdqeSusNLv9iz/5k6M1Fs7bPODDbGFAjSCOk8vUHSoRagqwkEKvEJg2INu5Nx06ZSs3OE/SivGq+Y3XfMmDhEkO3JELresz+3n9GRIiAfueJH2aSLYdfk6/TsbFpi0chE2edAKqc/4ydls3uJNtg4hgsxhaBKxtp2jgnWqp4WQowhFE3gml2mipmN4377YPmt3vf38lFK5BFUNupwfXuNFaPLPfvT50225inqZyrnBfTJY0Ap1ZkpZgwVJHQBFcGaLrmMcU7o1jpWy+fp+TkykI83CQU+jiVP4JbOnxkhJ5ebt2aUxkRbtVexlAwZWyMVTrfDJDetSWuwu6iqpd2fmbEc0lBsmWjq/U7zKhsyxg2r0xUPN2bI2Yu5dhjpl3r27dm33+39ZR4/SnnldrS2ZT4PfZv2uLVSkvkzgyKaTviXHXtf31URMaE+p+tnhlwpSmkpylhIWzzOUkxbOBkyPBE20e/19SEI63xN5+np8Ks6gkhkbQTklAYRVOmyycg++OsLkBrFB51edMgZkWnyXrSnpwiqFFBRgqiYUs6bmmpLfC2OtddO20qRE/fmRMajx1vfW6naSRNDaYM6GzeNiBm5nedXJmtohBg/ZZz4j6gzZycTy0UWO3s62o5IhozJ72U7F/Q9o/B+7pZHib7Us29Pvb38/98P/oZ/pu1Kt/8EGO76gyFIIQEAAAAASUVORK5CYII="}];
-const storageKey = "tradgard_v3";
-let sparad = JSON.parse(localStorage.getItem(storageKey) || '{"klara":[],"nya":[],"foton":{},"flytt":{}}');
-let klara = new Set(sparad.klara || []), valda = new Set(), egnafoton = sparad.foton || {}, flyttade = sparad.flytt || {}, laggTillLage = false, flyttId = null, aktivtFotoId = null, markers = {};
-if (sparad.nya && sparad.nya.length) punkter = punkter.concat(sparad.nya);
+if (document.referrer && document.referrer.indexOf("index.html") !== -1) document.getElementById("menyBtn").style.display = "inline-block";
+const TEMA = "#ef6c00";
+let pts = [{"id": "TG_0", "kalla": "Trädgård", "plats": "Äppelträdet vid altanen", "art": "Äpple (Malus domestica)", "lat": 60.159976, "lon": 17.508052, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=%C3%84ppeltr%C3%A4det+vid+altanen&entry.2074728736=%C3%84pple+%28Malus+domestica%29&entry.323743149=60.159976+%2F+17.508052", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFUklEQVR4nO1cQW7jOBBsmQJ8lH6Qp9A/C/Kk/YH0lPyAOgag0Yuqampmj3NYQ4M2IXgUxTqwprtYrG5mcvuz8bz94Qtm7zfyYWXe8Fkcw6zaspVW++K2uLfKh9ZxVX699mvO4/aaNyoB2e14eLN+fNqy4TfHY1ptPqa+bHciBjzbhefxiriqZrU0K+OmW+1mtngHaHzIkNN3csdVjOfHFz+30nZE0fdkiLEv9y87psJU/Rvm8f+9Mf/3x93N5u7W1uda7211s2n552e250ebrzyP24vecAdBIfuWzY5Ht/25Vm/2s1Y7pm717o64Wrxfeh4veGOfpgm8dHzevz9ns/n4vDcEHD/r/fthB67nNE3rhefxAm7XAB3V0hBOvCo532zZuljdY/Ts66AV984Ug34APoBO6SmJZTa+ds153F70Rmm12z4fj9LqtO7dbIYQ3cVj8/Hoy9aXr+LbM3kONgaMMo7KCgG2IN2oEyoRq1DvCLzM+soABaII+VVaLYwl4eMusoIWdSrV7Fg1BBWIiPs+SXTQlEh+8JhBvQPA1Fg5NssOysIllISY0MMN+EqRlpnbDSgtzL4RRdw74yG5a2OSbn3ZGHvJ48qLM2zA5yIrEjsDTMGm+0JUc2O10bYCOPFJuBRRDCckaWn6Tm6sGjmK+RXaQL+gJ4P0xGposWdMjpWf+2JwOEGziDEkneBy7nEgIVJj1fQJ2SDiIkHROl42ySobN1gIcudgEVza+i1R2EHewaUR4Vc8wq9yY8VB03gwEjc40FpcB7EIEkaQfHK+akAJSQfZAHbipTWRHEXiMhJa9rhqcREuXSE+VfYK4nKSf3KsXPoKaAAZ1Ae1OJLHFHKsDwq93Fg51zvxVT23M9okyquJTHRG1y37OlgkGPBAVgxWvbETlFeDkZuvboaqjfXjYWZ3LojTanfsa3Y7PrkNhH74mVCGBnqXncdLuL3jXygEjrBl5MlIwI/v1txxZb+klJo9qKlCoofJIEKrcm+S56Ch/FzL9zSbPVcrbXdUBvfi24zsm+bjgboh+0OuO48X7Z0r7WLaenJH40mshmJ1Z+z17B6yRSEVA4aVbJkzAdUkg5EeKyNT0dM7qznhOQw7dNOGMbu+coYN1j7ElRrSsALKCOU92H7Rgph8HdxEUMNqOEvz3EdHFXUb/kz6uFqCoxg/yj7soE8LQgWd/tZXLTY15HbVAaNko/F7mHnyuGoUnNEto8qX1j78yAY2+Veb4i01Vk6+Uh0nFr4wAKXkz4qq07RJjVWLNS5gESkxiohYVAy7mkCSY+VCScXBaNs+u2Lki8o4tbe+8pDlcqvi9ER0xUQmygO0t75y2QuBj0qrQe/UotJX5e0zGBtEGT9y10NC0LP6ja9q9P4lXwebDAQkoPr6tCBKfKoJ+eSrnhwrlyAftufgqLMZUoFXuFxmr3k1liEYWmGBjkIhxbxEhf/aISavpXp01erY4CikhnQ/DZkuOyu3vjLiEA1+eBbn4KIeHdbo9q6letARMKLRhxvFkhqN6JS6sjK7bm9yGDCiK5uNtVKnoiyZpf3dz9DYWEVwIgflXA0xH+3HxpGc2zW4caYnoy1PlHLOYn2P4k72HLRgqrGDVqkimv2ixcj5JLe+usU5+mP6+fi686QzTl+ugEXPUT/lWV9p+OvO4zX+lak4GK1EMtjlYoX9PuqD2fVVC6xE7Eq0OIg6/pZFnFT1ty9az9O7v44Njj7b04goJK703F6jhDoOmwxvIaR7+Fc+fOZr5sfthetgizpXqNNRoKdTGjtBl7F8zXncXvDG9P6bTn/5/+Dtkm/8C3nTpCAXSbVPAAAAAElFTkSuQmCC"}, {"id": "TG_1", "kalla": "Trädgård", "plats": "Äppelträdet vid staketet", "art": "Äpple (Malus domestica)", "lat": 60.15979, "lon": 17.507683, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=%C3%84ppeltr%C3%A4det+vid+staketet&entry.2074728736=%C3%84pple+%28Malus+domestica%29&entry.323743149=60.15979+%2F+17.507683", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFPElEQVR4nO1cS27jSgxkqw14Kd0gR5FuFuRm8lFygACt5QBt8KGq2MrM7GYxfh7QQpDI+gARU6wuFqkUtz/b7tMf3mD2uiNjrI5SSrmY3ct2L9vl2ACexS52s4NHeN29bLiubE/7HH//DvO2unv1vc/ube2z17Z6W83W6ruO12YdH3nBcz7H9IA7LmZWbLVjq1/bbW5lvvUDuKpfiy3tR8H5Ojt+Hkv9etbnmB57x/xhSsC3D37c+7HZ7NW9H1tt/9Nv9WQ5aLbWZtV3m3d8RDLiFJLRHUFD6JCJNXUOTgiX79g9Nm92f9u73e4LKOvHYpejdLOrI1A2e3/q53jAHbdSihnQdTner5/b9fP92kBkV6BrvX6+IzeP7V5KWZ74OR6Qg9qQg262drPOTGRukrWYoWbIR3fv2fnKQOCkqW5rEBSQhvQEZZG74rLUuNpP9vYGTdXnnRJLgcI+kObQWqCs1Lgy6QHkF9gb6yAwJj5H6u3SpZ1nU8fKncEhZqQTiCjAzEVWVOwuNssdq0ZqmgEe4UdYIsOfYLPzVPJYObGEFZDs/cuaiEvAV53BzM7t7ayXkXp9ZkoiPoCTWB3kP+8IVHJcOchKUSKcUOzIeRBfSUV4A3EhgMk1gw2mQtAApwhgA65EUxU1DqGV3b/aRUciKACJOXgKUQkte8XKaSCIzANFSEOlJKEFNqvaT85XjYKT8kBpqPUuQifb6uSr7LFaT4VQQ4VGPoqvyGAr10ReltxnaAiFSS0wOCM+4TaI0yq+knO7ibRpJnAFVC1DFElZccdfuHJaVaygERAa7Awd9mEyKGKuGCbXV22Y6kIO+RwigbVP6HZW0FFfJ68HHZEBnMhOI+kYNPFVSAiia8ruIVdpTgotSVNpKlbN0FdGDzn3OjgZujamDuDF1n5sZWFXYv7QQTadrc97WagonvY5HlIPOuUoZcMwr3CGioum37h2zY0rY6zoX8mKGfUgRRe+lInO5TL7OuixzEWuMd3U5xq+MbYaF+TGVQt9RWVOy51KPipEnWXQAnvZY2Xf4iEsPmxnAqpXiC15rJyTMHKrwnvBdzUKpef72UDMrq92VYJyseRTRaM5ptSiGW2v/qAz7xgf4Qf2gkBFjOm4k6xeuLLRSMWmFiorGhaAQfidi2N2fdWEIqSeetBKQJlX4bePdlh2XDUKTtp9ITtj7aNoVxNfpbRGGnJze4+6Jgx2ujH02LkyDv9qDwc1N66MKJLJoNkYNXQGn0cD0dWemLL77a5RNPnqYVvR6ONElhbKrvScsve86mgxR9KRuxS6IPxZnvwLV6tKPznJ352v+Wd9tcaLFdnnZHZGBqw1hKj/1uLppKwXrirDFZ36eB0AQlTx+Xll7Mk1Q4t50XidhACT7Dzni2RwGdGVO1ZryAPJ9Vj7NLHG7qreOsGWHlc+OjXz95KnjBsDM7/aWdMD/oLTE+sri/m90Rw8zRn5Vxp46K9eqsckg/gqVkNiKaw/texNdlZyvjJpTqWecHWO84mypEv7a769xbuBIvmYjUEU1coZ48emMfj0fOXhG8sOlUVzDr3L/XN1dtLnoElHMcvOiuZ8SUeSvofEysxXU7DT8X5/+7i2mwpnTDhoZTyKXoK+EmOA39M+x2P8K4sus/yrc54hqIw2oPFIdn3VFKsgdqWe1j5Nr43RtZW0ljwHx3a86x2lyjfE78vt2uzabn32stgFM0W3f+I5/nIfx9VoDlUwvIUwrL7fm/DcuLLRZda/FFBPJ8rAk69Oq9lSr4Pl9T+d/vG/4PSUd/wHs1nH5Rgl3XUAAAAASUVORK5CYII="}, {"id": "TG_2", "kalla": "Trädgård", "plats": "Syrenhäcken", "art": "Syren (Syringa vulgaris)", "lat": 60.160051, "lon": 17.507618, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=Syrenh%C3%A4cken&entry.2074728736=Syren+%28Syringa+vulgaris%29&entry.323743149=60.160051+%2F+17.507618", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFO0lEQVR4nO1cUY7bOgykIgP5tG+wR5FvFuzN5KPkBvJnAQUsOEM5+1vgvTy/0kawdbI2WrPD0XBIJan82fG6/eENItcd8WIl2uxnVsNXbkVbyaraisyqWu23c1XVLgWXl37O57h95o6iFqhNW+kir68q+/paJLdt2te0iD7XtGyMp4XutM/xkTtSWgVhSYtMe/qFQL2WInPNWl9Lya1MIrKn6dTP8ck7Nv6RG1DUNtkfgNN339fc/pm/4y+5Y65Zv7WV9GXc9UoPRK8Qb6+v+t/8q87F7UVVM8jKXrP2uXYp2kRB8n3WrP6yt+d8jttn7thSSiJyb8Vez/X+fNybTFKmfZ1E7k9jM9nXV0ppOfFzfABXPCAVsmHJdAJwBZEAjIGsCi/ssXNQXF8hDWeLFUSXfW6hG9JLcFnsWIlRFsWnKU/tBic7R6CqUdlcO/SDsVnoHKzIPoON0bhRPbgdKYnUq8RYn+0kdqzU0OLRwII4q8yVNQ7IClWPWib28LFSi4ZjiUjrnptHJEXEIhYeV5WsDmry9Y4nVFx2Ar5yEN6ia1GRoRl+vPVlUas4t1+4UlgxxI8xFTGGBdE1VTbRZSrrWge7ySfJwM9BXBCoLBJNNmSWQuFzsBNRRlBu6NkPULrlI9Wp2skVqwxEWYisTLYTLH/DFGX5owa/8JqhspChiBrrXT2KQZQ2FWLV4Nej6/YKUNkJykNkJVPSLBpXodnSMHisFE67iagj9ajYfUGEylLI1Oixas7nthTSjfFkhCJFpcPyp7MCukXHlSIspHf7FOKTv2LVnNH2iu2LClxiWweZiVgQ5e0qY2UkWfXLZ1BYCkhAWAqUCtDqjitKCL38K30LhsFL3oxmyQwJCjPQwRa8dm6uHFgds94ZdbSjq4PKwvsMQgeG+HE4WRSNryDp6bcLmT80rpQLHLoPQxgYR1F0DVZXwC+8blfmnUtQqgU4MDSygDHhNbHrwZtgVqFLSV81LXJ/PvLT5mQYIi6Ow2wXUxRnfY6PzV/JTxvZ+Up+yqp88ZW4ZhitHFrH5uxRrpPHDidZg3t9arKKbUF7z7DYATvL0tMAJuiCxeYr8c4yTSp0lgkqDDZ4eUh12i9cKRrxP9gbHIWIMQdHQ6cjSQPj6ib7YxL5tWzsL9vIaEr359rnb21ik5CyQaYKQ3fa5/jMOtiN0r19wxoZtTMrQVdZcs1+CLkdURrzDHh5F5UtHhzVC8PYNY68m4Cuz7nqeSTHPEOHlogdq/rT/6QtQwPQ9RUbPQ15Gr52FkKIYQHDs89FacraUMzICu9fKT2EQVOgcaYeXaz3mF+7+oN1EBSc9pF9SNDh7/l8UXB9JRyDYXti6E9vMfsFDrnilWPw/uDsaorgYVfiUFyjmhayWehYqfcHrQmIwvAgc84ajf1xyvGG2LGqnOgDit6+KOmL6cmgdTo2wWucmaNWSDF0n5FxXPt8A6ZSXF36SsaOVJY2tEbH5NVwIcqlr9QddfYHjxYhGf4Yj1R3ZoLzVfOOvDvto7Tx5g6iR30lV3+QB8icGcew+OJI0T60fWzNcJM9pZQmOntpFSkTKppJtrRw/5ediNgnr9D7B2++j972zhe1Pc6ryDZxj6oVNZvlJjZdkrvO+xwfmusrY3wdIzGgcX44ehMF1176qhyCaljKwI9voBg7KRpmI4PzlR9F9rXPdUKlg69osB3QadmU25/nym+0OPtz/NvzVzqG24/tEqPkYSPsaFhoaFyJf58MFAIlKPei+qwRVMRRYktoLZqu73T6n/8P3k55x2+IGbavLV5XGQAAAABJRU5ErkJggg=="}, {"id": "TG_3", "kalla": "Trädgård", "plats": "Pionrabatten", "art": "Bondpion (Paeonia × festiva)", "lat": 60.159924, "lon": 17.507979, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=Pionrabatten&entry.2074728736=Bondpion+%28Paeonia+%C3%97+festiva%29&entry.323743149=60.159924+%2F+17.507979", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAGGAQAAAABX+xtIAAAFUElEQVR4nO1cUYrkOAyVy4H+TGAOUEdxbrBHKuZIe4PkKH2AAeezwUGL3pPd8zssFNlVinQonArdUUtPT09yJZU/e52PP7xB5L4jnq1Eq51zLW3WrFubtyYFV0pWzbXkKrYuvthC26oobAKjFdVN5k3MbmY6mVWrGa3BdFqj20rEnIe2ynCzhks0jl3SjZfM/a75HI833jHr+dzgVCrz9gHvOtOaFjOgHC/a8N1/1VX9SubNQmxWM06/lNXypLncrOH9ShyvEG5uOhiNIWlQb4cCvoLj1UNkTynJsU7Ihnb+fE0iE5zt4/OFY5VjPVOykLzsc7whBv1FsDIMV4u777Souhmki62ramC/EgsrvGmzNjAECz1bgH0q1sUD8+ZXGfQJtMrQCSTB7Gb8ypgD/U2A/7H9Si3uyD/FDFXIqUjUG5IgY7AZgpXgtlIjoqxonB506xGsGJ6bRLfVQ6Sczy0t5kLnU5EHV6fux2s61ibF8iBe7crP8ZY8KATzDkoGX6RVrGusoNasW46eBx9yJBH5MFCCay3lTCvDbRL5WuwQka+0novYpas+xzvumFXr/vXUhpRHR5JjTWk1LooaJ9d9gtfZ+arP8R5sz5b4ivEBL/ooWFkwyoi+yvIncgyKy1NmJWPmbZTMzIOAL6J6xsdC20rdr6C6GMizcLbDChzgea+mY3MGgcgAisV8R61v3mzRyZVZTEwXhWgT3K+UtNN1Y8KUAxSNCYuxMAxtq2pEnYaisGA4/1vVQ48SW7nxSr1+QbOmqwqkCqwHcWnuEkRsv2qmvaA0BkDB01xzsDM6OI0Fzp0HK3s0Xua4X4EwUG0Ac9iA/7E5QzWMIr8a514Jgm4B/DPLxuh+pda7YROHxACSMrQsUlAw0mqGujlDG+wdzIrRx/LZA7A3v6Jz0epdZr4Z0jHbE85C/TPBtT5BDciuDQwFDZmGQoVIsNqYK833QutXK7qBEN5NBd3T82fDyvn8eUIvbejRT7K3I7J+Jd2v6E5GElhKe35E6xmafGEHP7BfyWjHjzzYsd1eDEPLhpUt++C2Eqedpi2gdu5Ei+zd+4Mz66DYtlJnCCycmRP7rBoIFcUrvTmD0FZ99NHCcPTrya9YATWshK8HlY1mBl0PQPc076u614Xn7dWVT455OCPl1Ee3VS+C5Nb6MiB91MsdtZAfEZuYeRCqf6GxvXKwiszcFWOziSO8a8syhkCu+RyPN91xLvt0vDBPq+eyc170o5Z2pC/rNdvUn9jYg57R5/o26gzenvAKmoNYZKfcI6DsWQT2K2GN4xTdDygzHKwlzhPN8MnAtpr40378vS5i0x2LTL/KNEv+9Rculaxy/qinjRgt90xRg8w+wrAPNvTB0YHzFU38a/7PH2+sBxWNeBjqtzqaedDEZAF8Rceryv4piToJlcsOLvSNaYcZEk30eQZ19PbeFgtAuhOa9UR1pMLgtlLOWQGvBjfgPMP3eIzc9aBwwmrMDg1VoW9rcnUr37Nqwk6N70IlpMPNfFMAZAdsPxF28GPjVXUW6tviKK1/Tz/28eMZ+lVwbK8Y/idtgAjDSplpkVuePRjl1pDx6rO1I/TYnmA89h2FJbZfPeRIKaVJdogJmLkCUbeOYS3TkfLnam+EK9d9jrfcUUYj3vqqx5qWnS1U2wKA/c7cgdL+xe/4f+13LkR1YtTo5nj6GxMOwblo7d850Ks/upAnQeAY1WONrouK26onQfYmOmcYO1WFknv0erByH71/14fv1eVoH92sMyuhABicXwkrPux9ZuOGkx4+B/LdTtXQMZju73T6j/8HH5e84x8erJnA0nup5wAAAABJRU5ErkJggg=="}, {"id": "TG_4", "kalla": "Trädgård", "plats": "sälg", "art": "sälg", "lat": 60.159732, "lon": 17.508006, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=s%C3%A4lg&entry.2074728736=s%C3%A4lg&entry.323743149=60.159732+%2F+17.508006", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEQElEQVR4nO1cQW4bMQzkRgZ63PwgT1F+lq/JP5LvMljMDCnnVCCHtm6ZxWKhrnUwpiRnOJRzuH3hur98ZbfZ9/b/E5nbcRzHxa52e+fCLrfDzC78+P56vdj1eDVsOt6f7bv/zu3ms7t789EcidWmuQ93X+cw62bdZ1+nN3csiiFj1jcgerlOAOU+8H6and6mtVrIvHxa9+P1aqcvsx/T7kifj/vbuL+N9Re+zPNs78fxvm7vbdrF+v3AYtl1oex8/PEv80x1ZnZEC5NIt1nnYqjIlKwzxsLbf30brmLI6GIddkQIqm5DFOEjVN0ztoCwynGTiYnA1KQhw5uxiFVLzmrVkHH3aQiMCemCNV4OfoQiQ0mDbShEtZAZLLzDkURYgKNP3wvpGaFUC5nJUCEOqCoheoez8KK2GKIoPi2HjFHrogivE+WlERPWZCQRCZ13sWwyoAH6prpjzBjkDesPgkcvy8WMg5ql6AgRqMoZQgFUEFPFOtNIPUQGVYVBgouZBXB0l+OmSXDIShJ7dg49IWywDo+iYMwsqlwRE/ExKmG9h/ZDzFDYFEPG1BGIu8FK0SuhICNUoGpCCRdDpm80WF7w9BAzO8VYpetx0wrDAXfU4RNJFAow/T3kVDUX4kRrIBwULZYOcPg2qDysNhX7JpeqEUQGexyIJVtlLJWrwC58tq5bJ628aBx6Mng1ZHpqvMgmyRtPVsqyU7DO9LRl8AwZ7KzAsiY4WIl+s1qdMZA1LXHaemyd0iSXO4EN5Ty9uT0ZEjdHco3VRjETpoRUX7GY8WyrowUgFBEtaZ7zTTVkPO0X5VQkjpGhwr9KkqqGjGcZYReJDDJNCmheabpNoIrFzHz4vbwQIRbdU7RR6ijLcdMkWasdID5iaqOGyciRQVG0zizmTmjdU/YviWkP6arFjMP+3a0lPZkRT2WQuoaCFXjGvCBPPtDtnHj5sIV3ZpXLJtNQSaNbgWAaxm1/pqKeGZoRSM6JjFb6wFpIAJfLJl6WYcNG0iOzOLHl9J8dRLWYmTGOFGtr8LQilbBg18A2s57SW0wZqFxNVejVbGJSFMXOYnXGpOU0W+FgpeVUTk3lA6hyDrnrwIxkjPi6xbHG0HgqPrWQcVkxoOnsKDtPTePWSE7HAMrGzBJBy8qbiQZn3LKwynGTw4TJsxDQuqIhp+pjKsF/oPYrhsyMKX8qvZg3rVA4cS5Cc5ZiyBjZObJJTZORjDiYk+2pf3pFDXwChG3lmSpMOBJxQrhczOgKggZ3hw988sAVJ5VyIcohM/FM6RtXS6D2Uc9WEZnO4zEx3RY7N3J3KOQ9O6hWZ2aOkwjOJyXjnKogchRX9ZRej18LxphyW50ut/xxrqZozNj2e/fEv/Epc0aHPKsh47KqHmfFTQkV9J0RVS9mTD9GzuE1a4vlOc/8IU9Q1VN995ffuv34/usH/8J/08szbf8JR2I7jQEeqckAAAAASUVORK5CYII="}, {"id": "TG_6", "kalla": "Trädgård", "plats": "hassel", "art": "hassel", "lat": 60.159792, "lon": 17.507561, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=hassel&entry.2074728736=hassel&entry.323743149=60.159792+%2F+17.507561", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEYElEQVR4nO1cwW0bQQyc0wrI8w5IAS5l3UFKClJSOjiVkgICrJ4GVmDAGfKsVwA/bCihF4Jxku9xGJNDzpDyYnjDuZ3ecjfwefv/iAxs+M9me7N9rtZGn+jNP+xYbaL7r1dFVp+1kOlmDoium+1GiKaj0dvoNrojZuYXxZABg8QcE0cDwFw9hMx2/3x48LQBD6eHevbTu95+zot+/v1s128GLACuz9h+LujzituG+fVjHub0iLev++3Jlg3n67OjBLRf3ycut6f9LKr5yId5KJ4xT59mOzyPrHlawS8GRDIleQYOwuh/f8FPMWR0iA9WJ2EnW/NqJUImOcepWbWN5UllyA+bGSWaSpV/Ui2bVnNM/EScTJGMV211fWz8ymXTLuJV9+IR4v2MMWaYX0outX/Vsml0tnlOMjPya3dAvPvdJ7wHjrfFsqmxy8URISQckoxHEVPMc61c1TamCWsQIySiCMwvlS0PG1BAFavak1o7hTYIDgSOX6t2G5mnGM9M/STlTk+ojpXlO6yJnchUrNotzQcBojyCA5K9n0PkGVcMma42hvQikkHwMGsTcyr7nHq6CYwQmTDZ0uwq1snDBTs9U10O+45YzfSy5t095ZAZNH4lBMgnzrSrEw6FgzMw1ST7wGpae3iQMF+iXpvjI9EUtpWkdy1khtOsQFAZiqoNym0Xm4qiev1MHvKt88zRGBvfUjtQJlRDZni+kGRiQHCQj+XsKd5WyyYLh4q6gOqJJTt0E7FyIuL4qRYyQxlEv1ckw2EBTfKQTjweVMWQgaLClREntvSy7FUvMJZK+jPdh7a0weXSMKc6gXrV4CKiWsgYZVEYVjKBu2KGbZ5VjZkTC9Nl2fzNbbvYuPjF4iPcNvCFdhZwWTbS0cM9+7urA8tO5mCeqQmCCFmNX73a1GJ04hdEA+zrNErg3Jbk3IrqJhxQaBhnycAhM0sig9ggirCJBs9icJCeeTUGhqpSKEctnkUP4/Ejf4/rEDQ8i1VtMI9kXgkBI1zysoSMRES9qt1fNtyW7wBeNuC6KGz8ev3BLaPnZbucH/HZ3zdmWi4/RJywHsUKBGknGuNy2WRMlhBNaeVBk25REGdPnNMVY+AZ/kzIBDnARqxkBWs5reAuRDt2riSauACgua12inxfmpPKinPtkYsiKuLgDIXkk81MPXVgR/+fnR49cztEQa5Sl0NmaHlGrYtmKz3DRnPtiKVyPvBgMGj5IcaUXWtX/mt+rgWbgjHTjgXp+IpBD/uXooATFr0qxoxlmc6FtC5OlnpSbSrY6Zm8zbvpP9Kz0lgh0SuWTTqpHxUhTRNbVa6Yehfs9JAzgrQ0Y2JL4mX5jmpVDpke2URkFEGNuxCRRLFaU9C56lpQDIcqZ5SIgAm7hqcoMo1aUhAhvy0Y256UTuVq0xAyfvQNyruqbazXQcLFPD0cPHOog9i3B9XTHT/XixloHKkdRfkzM4lXc+38Qm4pZJbP/37wL/yZTo90+x9vpxDd+sEeNAAAAABJRU5ErkJggg=="}, {"id": "TG_7", "kalla": "Trädgård", "plats": "blåsippa", "art": "blåsippa", "lat": 60.160029, "lon": 17.507671, "datum": "", "lank": "https://docs.google.com/forms/d/e/1FAIpQLSfPCydhFkkcyETqxg-sZhXwGMfIblB2zuGzYEZePYBTP3gOZw/viewform?usp=pp_url&entry.1827591463=bl%C3%A5sippa&entry.2074728736=bl%C3%A5sippa&entry.323743149=60.160029+%2F+17.507671", "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAW4AAAFuAQAAAACJ2c8iAAAEf0lEQVR4nO1cQW7cMAykLAM9en/Qpyg/C/oz7VPyA+UYQAsWM0M5ORXoYQu3rBBstl4f3CnJ4Qy5LW6/cR7b79xt9v/2fxEZ84HX6t3M5tHdfVqruNjscPzoDU6buZBp7l5Hq97rsHl49T4Pn8RkWvO46D7SIWMMEgc4gGgyeAzxA6wQVIfXYfgoIzINUPAVaWVAIwLG2syIzBa/j27vL4+b+durWdtx6W52f9xs//MPc6k645/pg5xyBomj8M6j60q+OmPgptF+/WM4yZDRQZntEz8RLXXgo69xBUK/1LNvT779/cXMdhC0fRtRVR6lPL73Ul6QX0i0H7vdy+1yz/50bjr6/BI/aO14VHbIVmr2smVTdzAy2mAWW6J0LHwOd8SMM9dSZZOhwUNJ6Webx6rSCZc6GXQ18cdk3DTtTJmIn4lmD4CImBA2RCwXMi4VGaHCNwbRRJQoqQKodDHjgEUqUn0LosWhFAITCu3q0Ji5kBkQkmQoQBT4HPQfQncj0WhTJIuZIWISB0EgIIoOB09JZlI7IGYso9Z2ho0YilXF5NXIjmB+kbnS6aYm8yEEFOsw/D3xNaOIZScdMjMcGDh4BMRE2aGnUGTQ+CGckrH2ZIFVtEAdRBKdMjNEZzJFaUoZtSvMptXYHMCKVQiH/V4yZJy8TPNBfZ0Y3NQYM2AYRXxNVmecjCxxxO7FVqcXAkEX0yHjCg8OVlb6+ImJxgrB6emQmeQmlWJ5NZPe75dqE21PMmQ6bavQ1BDUdGbE1JJRGlmmY+1B3jlzB8TdAQtdrDCHlyORDRmXebUscTF45XvmFNs8XsmEzGZH3ymUys0eN2TNHoO5Mo/+cbvvdqeSusNLv9iz/5k6M1Fs7bPODDbGFAjSCOk8vUHSoRagqwkEKvEJg2INu5Nx06ZSs3OE/SivGq+Y3XfMmDhEkO3JELresz+3n9GRIiAfueJH2aSLYdfk6/TsbFpi0chE2edAKqc/4ydls3uJNtg4hgsxhaBKxtp2jgnWqp4WQowhFE3gml2mipmN4377YPmt3vf38lFK5BFUNupwfXuNFaPLPfvT50225inqZyrnBfTJY0Ap1ZkpZgwVJHQBFcGaLrmMcU7o1jpWy+fp+TkykI83CQU+jiVP4JbOnxkhJ5ebt2aUxkRbtVexlAwZWyMVTrfDJDetSWuwu6iqpd2fmbEc0lBsmWjq/U7zKhsyxg2r0xUPN2bI2Yu5dhjpl3r27dm33+39ZR4/SnnldrS2ZT4PfZv2uLVSkvkzgyKaTviXHXtf31URMaE+p+tnhlwpSmkpylhIWzzOUkxbOBkyPBE20e/19SEI63xN5+np8Ks6gkhkbQTklAYRVOmyycg++OsLkBrFB51edMgZkWnyXrSnpwiqFFBRgqiYUs6bmmpLfC2OtddO20qRE/fmRMajx1vfW6naSRNDaYM6GzeNiBm5nedXJmtohBg/ZZz4j6gzZycTy0UWO3s62o5IhozJ72U7F/Q9o/B+7pZHib7Us29Pvb38/98P/oZ/pu1Kt/8EGO76gyFIIQEAAAAASUVORK5CYII="}];
+const basLank = pts.length ? pts[0].lank.split("?")[0] : "";
+const pKeys = pts.length ? Array.from(new URLSearchParams(pts[0].lank.split("?")[1]).keys()).filter(k => k.startsWith("entry.")) : ["entry.1827591463","entry.2074728736","entry.323743149"];
+function bLnk(pl, ar, la, lo) { return basLank + "?usp=pp_url&" + pKeys[0] + "=" + encodeURIComponent(pl) + "&" + pKeys[1] + "=" + encodeURIComponent(ar) + "&" + pKeys[2] + "=" + encodeURIComponent(la + " / " + lo); }
+const st = JSON.parse(localStorage.getItem("v3_tradgardskarta_qr.html") || '{"kl":[],"ny":[],"ft":{},"fl":{}}');
+let kl = new Set(st.kl || []), vl = new Set(), ft = st.ft || {}, fl = st.fl || {}, valdaArter = new Set();
+let lage = null, flyttId = null, editId = null, tempLat = 0, tempLon = 0, afid = null, mk = {};
+if (st.ny && st.ny.length) pts = pts.concat(st.ny);
+pts.forEach(p => { if (fl[p.id]) { p.lat = fl[p.id].lat; p.lon = fl[p.id].lon; p.lank = bLnk(p.plats, p.art, p.lat, p.lon); p.arFlyttad = true; } });
+function sp() { localStorage.setItem("v3_tradgardskarta_qr.html", JSON.stringify({ kl: Array.from(kl), ny: pts.filter(p => p.arNy), ft: ft, fl: fl })); }
 
-function byggLank(plats, art, lat, lon) { return BU + "?usp=pp_url&" + EL + "=" + encodeURIComponent(plats) + "&" + EA + "=" + encodeURIComponent(art) + "&" + EK + "=" + encodeURIComponent(lat + " / " + lon); }
-punkter.forEach(p => { if (flyttade[p.id]) { p.lat = flyttade[p.id].lat; p.lon = flyttade[p.id].lon; p.lank = byggLank(p.plats, p.art, p.lat, p.lon); p.arFlyttad = true; } });
-
-function uppdateraArtLista() {
-  const sel = document.getElementById("artFilter"), nu = sel.value;
-  sel.innerHTML = '<option value="">-- Alla arter --</option>';
-  Array.from(new Set(punkter.map(p => p.art))).sort().forEach(a => { const o = document.createElement("option"); o.value = a; o.textContent = a; sel.appendChild(o); });
-  sel.value = nu;
+function tillSweref(lat, lon) {
+  const a=6378137, f=1/298.257222101, e2=f*(2-f), n=f/(2-f), a1=a/(1+n)*(1+n*n/4+n**4/64);
+  const l0=15*Math.PI/180, phi=lat*Math.PI/180, lam=lon*Math.PI/180;
+  const A=e2, B=(5*e2*e2-e2**3)/6, C=(104*e2**3-45*e2**4)/120, D=1237*e2**4/1260;
+  const ps=phi-Math.sin(phi)*Math.cos(phi)*(A+B*Math.sin(phi)**2+C*Math.sin(phi)**4+D*Math.sin(phi)**6);
+  const dl=lam-l0, xi=Math.atan(Math.tan(ps)/Math.cos(dl)), et=Math.atanh(Math.cos(ps)*Math.sin(dl));
+  const b1=n/2-2*n*n/3+37*n**3/96, b2=n*n/48+n**3/15, b3=17*n**3/480;
+  const N=0.9996*a1*(xi+b1*Math.sin(2*xi)*Math.cosh(2*et)+b2*Math.sin(4*xi)*Math.cosh(4*et)+b3*Math.sin(6*xi)*Math.cosh(6*et));
+  const E=500000+0.9996*a1*(et+b1*Math.cos(2*xi)*Math.sinh(2*et)+b2*Math.cos(4*xi)*Math.sinh(4*et)+b3*Math.cos(6*xi)*Math.sinh(6*et));
+  return "N " + Math.round(N) + ", E " + Math.round(E);
+}
+function franSweref(N, E) {
+  const a=6378137, f=1/298.257222101, e2=f*(2-f), n=f/(2-f), a1=a/(1+n)*(1+n*n/4+n**4/64);
+  const xi=N/(0.9996*a1), et=(E-500000)/(0.9996*a1);
+  const d1=n/2-2*n*n/3+5*n**3/16, d2=13*n*n/48-3*n**3/5, d3=61*n**3/240;
+  const xp=xi-d1*Math.sin(2*xi)*Math.cosh(2*et)-d2*Math.sin(4*xi)*Math.cosh(4*et)-d3*Math.sin(6*xi)*Math.cosh(6*et);
+  const ep=et-d1*Math.cos(2*xi)*Math.sinh(2*et)-d2*Math.cos(4*xi)*Math.sinh(4*et)-d3*Math.cos(6*xi)*Math.sinh(6*et);
+  const ps=Math.asin(Math.sin(xp)/Math.cosh(ep)), dl=Math.atan(Math.sinh(ep)/Math.cos(xp));
+  const A=e2+e2*e2+e2**3+e2**4, B=-(7*e2*e2+17*e2**3+30*e2**4)/6, C=(224*e2**3+889*e2**4)/120, D=-4279*e2**4/1260;
+  const phi=ps+Math.sin(ps)*Math.cos(ps)*(A+B*Math.sin(ps)**2+C*Math.sin(ps)**4+D*Math.sin(ps)**6);
+  return [Number((phi*180/Math.PI).toFixed(6)), Number(((15*Math.PI/180+dl)*180/Math.PI).toFixed(6))];
+}
+function tillDms(d, h) { const a=Math.abs(d), g=Math.floor(a), m=Math.floor((a-g)*60), s=((a-g-m/60)*3600).toFixed(1); return g+"°"+m+"'"+s+'"'+h; }
+function formateraKoord(lat, lon, fmt) {
+  if (fmt === "dms") return tillDms(lat, "N") + " " + tillDms(lon, "E");
+  if (fmt === "sweref") return tillSweref(lat, lon);
+  return lat.toFixed(5) + ", " + lon.toFixed(5);
+}
+function tolkaKoord(str, fmt) {
+  const nums = str.match(/-?\d+[.,]?\d*/g);
+  if (!nums || nums.length < 2) return null;
+  const v = nums.map(x => parseFloat(x.replace(",", ".")));
+  if (fmt === "sweref") return franSweref(v[0], v[1]);
+  if (fmt === "dms" && v.length >= 6) return [Number((v[0]+v[1]/60+v[2]/3600).toFixed(6)), Number((v[3]+v[4]/60+v[5]/3600).toFixed(6))];
+  return [Number(v[0].toFixed(6)), Number(v[1].toFixed(6))];
 }
 
-const lSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 21, attribution: '&copy; Esri' });
-const lGat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 21, attribution: '&copy; Esri' });
-const lTop = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 17, maxZoom: 21, attribution: '&copy; Esri' });
-const map = L.map('map', { layers: [lSat] }).setView([60.159899142857135, 17.507795714285713], 17);
-L.control.layers({ "Flygfoto / Satellit": lSat, "Gator & Stigar": lGat, "Terräng": lTop }).addTo(map);
+const lGat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:18, maxZoom:21 });
+const lOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:21, attribution:'&copy; OSM' }); const lSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:18, maxZoom:21 });
+const lTop = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:17, maxZoom:21 });
+const map = L.map('map', { layers: [lSat] });
+L.control.layers({ "Gator & Stigar": lGat, "OpenStreetMap (Detaljer)": lOsm, "Satellit / Flygfoto": lSat, "Terräng": lTop }).addTo(map);
 
-function sparaState() { localStorage.setItem(storageKey, JSON.stringify({ klara: Array.from(klara), nya: punkter.filter(p => p.arNy), foton: egnafoton, flytt: flyttade })); }
-function toggleKlar(id) { klara.has(id) ? klara.delete(id) : klara.add(id); sparaState(); uppdateraKarta(); }
-function nollstallKlara() { if (confirm("Tända alla växter igen?")) { klara.clear(); sparaState(); uppdateraKarta(); } }
-function toggleVal(id) { valda.has(id) ? valda.delete(id) : valda.add(id); document.getElementById("valCount").innerText = valda.size; uppdateraKarta(); }
-function toggleLaggTill() { laggTillLage = !laggTillLage; const b = document.getElementById("btnLaggTill"); b.classList.toggle("aktiv", laggTillLage); b.innerText = laggTillLage ? "Peka på kartan..." : "+ Lägg till"; }
-function valjFoto(id) { aktivtFotoId = id; document.getElementById("fotoValjare").click(); }
-function startaFlytt(id) { flyttId = id; map.closePopup(); alert("Peka nu på kartan där växten står!"); }
+function byggArtLista() {
+  const alla = Array.from(new Set(pts.map(p => p.art))).sort();
+  document.getElementById("artForslag").innerHTML = alla.map(a => '<option value="' + a + '">').join("");
+  document.getElementById("artLista").innerHTML = alla.map(a => '<label style="display:block;padding:5px 0;cursor:pointer;"><input type="checkbox" value="' + a + '" ' + (valdaArter.has(a) ? 'checked' : '') + ' onchange="andraArtVal(this)"> ' + a + '</label>').join("");
+  document.getElementById("btnArt").innerText = valdaArter.size ? "Arter (" + valdaArter.size + " valda)" : "Välj arter (Alla)";
+}
+function toggleArtPanel() { const p = document.getElementById("artPanel"); p.style.display = p.style.display === "block" ? "none" : "block"; }
+function andraArtVal(cb) { cb.checked ? valdaArter.add(cb.value) : valdaArter.delete(cb.value); byggArtLista(); rita(); }
+function snabbArt(typ) { valdaArter.clear(); byggArtLista(); rita(); }
 
-function redigeraNy(id) {
-  const p = punkter.find(x => x.id === id); if (!p) return;
-  const np = prompt("1. Plats/namn:", p.plats); if (!np) return;
-  const na = prompt("2. Artnamn:", p.art); if (!na) return;
-  p.plats = np.trim(); p.art = na.trim(); p.lank = byggLank(p.plats, p.art, p.lat, p.lon);
-  sparaState(); uppdateraArtLista(); uppdateraKarta();
-}
-function taBortNy(id) {
-  if (!confirm("Ta bort denna växt?")) return;
-  punkter = punkter.filter(x => x.id !== id); valda.delete(id); klara.delete(id);
-  document.getElementById("valCount").innerText = valda.size; sparaState(); uppdateraArtLista(); uppdateraKarta();
-}
-function hanteraFoto(ev) {
-  const f = ev.target.files[0]; if (!f || !aktivtFotoId) return;
-  const r = new FileReader();
-  r.onload = e => {
-    const i = new Image();
-    i.onload = () => {
-      const c = document.createElement("canvas"), sc = Math.min(1, 320 / i.width);
-      c.width = i.width * sc; c.height = i.height * sc; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-      egnafoton[aktivtFotoId] = c.toDataURL("image/jpeg", 0.8); sparaState(); uppdateraKarta();
-    };
-    i.src = e.target.result;
-  };
-  r.readAsDataURL(f);
-}
+function startaLaggTill() { lage = "ny"; document.getElementById("bannerTxt").innerText = "Peka på kartan där den nya observationen finns"; document.getElementById("banner").style.display = "block"; }
+function startaFlytt(id) { lage = "flytt"; flyttId = id; map.closePopup(); document.getElementById("bannerTxt").innerText = "Peka på kartan dit punkten ska flyttas"; document.getElementById("banner").style.display = "block"; }
+function avbrytLage() { lage = null; flyttId = null; document.getElementById("banner").style.display = "none"; }
 
 map.on("click", function(e) {
-  if (flyttId) {
-    const p = punkter.find(x => String(x.id) === String(flyttId)); flyttId = null; if (!p) return;
-    p.lat = Number(e.latlng.lat.toFixed(6)); p.lon = Number(e.latlng.lng.toFixed(6));
-    p.lank = byggLank(p.plats, p.art, p.lat, p.lon); p.qr = ""; p.arFlyttad = true;
-    flyttade[p.id] = { lat: p.lat, lon: p.lon }; sparaState(); uppdateraKarta(); return;
-  }
-  if (!laggTillLage) return;
-  toggleLaggTill();
-  const plats = prompt("1. Plats / namn i trädgården:"); if (!plats) return;
-  const art = prompt("2. Artnamn:", document.getElementById("artFilter").value || ""); if (!art) return;
+  if (!lage) return;
+  const l = lage; avbrytLage();
   const lat = Number(e.latlng.lat.toFixed(6)), lon = Number(e.latlng.lng.toFixed(6));
-  punkter.push({ id: "Ny_" + Date.now(), plats: plats.trim(), art: art.trim(), lat: lat, lon: lon, lank: byggLank(plats.trim(), art.trim(), lat, lon), qr: "", arNy: true });
-  sparaState(); uppdateraArtLista(); uppdateraKarta();
+  if (l === "flytt") {
+    const p = pts.find(x => String(x.id) === String(flyttId)); if (!p) return;
+    p.lat = lat; p.lon = lon; p.lank = bLnk(p.plats, p.art, lat, lon); p.qr = ""; p.arFlyttad = true;
+    fl[p.id] = { lat: lat, lon: lon }; sp(); rita(); return;
+  }
+  editId = null; tempLat = lat; tempLon = lon;
+  document.getElementById("mTitel").innerText = "Ny observation";
+  document.getElementById("mDatum").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("mPlats").value = "";
+  document.getElementById("mArt").value = valdaArter.size === 1 ? Array.from(valdaArter)[0] : "";
+  document.getElementById("mFmt").value = document.getElementById("kFmt").value;
+  uppdateraModalKoord();
+  document.getElementById("modal").style.display = "flex";
 });
 
-function ritaPopup(p) {
-  const arKlar = klara.has(p.id), arVald = valda.has(p.id), foto = egnafoton[p.id];
-  const fotoHtml = foto ? '<img class="artfoto" src="' + foto + '">' : '';
-  const qrHtml = p.qr ? '<img src="' + p.qr + '" width="130">' : '<div id="qr_' + p.id + '" style="display:inline-block;margin:6px;"></div>';
-  const nyKnappar = p.arNy ? '<button class="btn-sub" onclick="redigeraNy(\'' + p.id + '\')">Redigera namn / art</button><button class="btn-del" onclick="taBortNy(\'' + p.id + '\')">Ta bort</button>' : '';
-  return '<div class="pop"><strong>' + p.plats + '</strong><br><small style="color:#1b5e20">' + p.art + '</small>' + fotoHtml +
-    '<a class="btn-main" href="' + p.lank + '" target="_blank">Öppna rapportformulär</a>' +
-    '<button class="btn-sub" onclick="toggleKlar(\'' + p.id + '\')">' + (arKlar ? 'Återställ (ej klar)' : 'Bocka av (klar idag)') + '</button>' +
-    '<button class="btn-sub" onclick="startaFlytt(\'' + p.id + '\')">Flytta på kartan</button>' +
-    '<button class="btn-sub" onclick="valjFoto(\'' + p.id + '\')">' + (foto ? 'Byt egen bild' : '+ Ladda upp egen bild') + '</button>' +
-    nyKnappar + '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;">Visa QR-kod & utskrift</summary>' + qrHtml + '<br>' +
-    '<button class="btn-sub" onclick="toggleVal(\'' + p.id + '\')">' + (arVald ? 'Ta bort från utskrift' : 'Välj för skyltutskrift') + '</button></details></div>';
+function oppnaRedigera(id) {
+  const p = pts.find(x => String(x.id) === String(id)); if (!p) return;
+  editId = p.id; tempLat = p.lat; tempLon = p.lon;
+  document.getElementById("mTitel").innerText = "Redigera punkt";
+  document.getElementById("mDatum").value = p.datum || new Date().toISOString().slice(0, 10);
+  document.getElementById("mPlats").value = p.plats;
+  document.getElementById("mArt").value = p.art;
+  document.getElementById("mFmt").value = document.getElementById("kFmt").value;
+  uppdateraModalKoord();
+  document.getElementById("modal").style.display = "flex";
+}
+function uppdateraModalKoord() { document.getElementById("mKoord").value = formateraKoord(tempLat, tempLon, document.getElementById("mFmt").value); }
+function stangModal() { document.getElementById("modal").style.display = "none"; }
+function sparaModal() {
+  const pl = document.getElementById("mPlats").value.trim(), ar = document.getElementById("mArt").value.trim(), dt = document.getElementById("mDatum").value;
+  if (!pl || !ar) return alert("Fyll i både plats och artnamn!");
+  const k = tolkaKoord(document.getElementById("mKoord").value, document.getElementById("mFmt").value);
+  if (!k) return alert("Kunde inte tolka koordinaterna!");
+  if (editId) {
+    const p = pts.find(x => String(x.id) === String(editId));
+    p.plats = pl; p.art = ar; p.datum = dt; p.lat = k[0]; p.lon = k[1]; p.lank = bLnk(pl, ar, k[0], k[1]); p.qr = "";
+  } else {
+    pts.push({ id: "Ny_" + Date.now(), kalla: "Ny", plats: pl, art: ar, datum: dt, lat: k[0], lon: k[1], lank: bLnk(pl, ar, k[0], k[1]), qr: "", arNy: true });
+  }
+  stangModal(); sp(); byggArtLista(); rita();
 }
 
-function uppdateraKarta() {
-  Object.values(markers).forEach(m => map.removeLayer(m)); markers = {};
-  const valdArt = document.getElementById("artFilter").value, dolj = document.getElementById("doljKlara").checked;
-  let antal = 0;
-  punkter.forEach(p => {
-    if (valdArt && p.art !== valdArt) return;
-    if (dolj && klara.has(p.id)) return;
-    antal++;
-    const arKlar = klara.has(p.id), arVald = valda.has(p.id);
-    const farg = arVald ? "#e53935" : (arKlar ? "#9e9e9e" : (p.arNy ? "#ff9800" : "#2e7d32"));
-    const m = L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", fillColor: farg, fillOpacity: arKlar ? 0.45 : 0.9, weight: 2 }).addTo(map);
+function tKlar(id) { kl.has(id) ? kl.delete(id) : kl.add(id); sp(); rita(); }
+function tVal(id) { vl.has(id) ? vl.delete(id) : vl.add(id); document.getElementById("vc").innerText = vl.size; rita(); }
+function vFoto(id) { afid = id; document.getElementById("fv").click(); }
+function delNy(id) { if (!confirm("Ta bort denna nya punkt?")) return; pts = pts.filter(x => x.id !== id); vl.delete(id); kl.delete(id); document.getElementById("vc").innerText = vl.size; sp(); byggArtLista(); rita(); }
+function hFoto(ev) {
+  const f = ev.target.files[0]; if (!f || !afid) return;
+  const r = new FileReader(); r.onload = e => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), s = Math.min(1, 320 / i.width); c.width = i.width * s; c.height = i.height * s; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ft[afid] = c.toDataURL("image/jpeg", 0.8); sp(); rita(); }; i.src = e.target.result; }; r.readAsDataURL(f);
+}
+
+function pop(p) {
+  const ak = kl.has(p.id), av = vl.has(p.id), im = ft[p.id], fmt = document.getElementById("kFmt").value;
+  const fh = im ? '<img class="af" src="' + im + '">' : '';
+  const dtTxt = p.datum ? '<br><small>Datum: ' + p.datum + '</small>' : '';
+  const qh = p.qr ? '<img src="' + p.qr + '" width="130">' : '<div id="q_' + p.id + '" style="display:inline-block;margin:6px"></div>';
+  const nk = p.arNy ? '<button class="bs" onclick="oppnaRedigera(\'' + p.id + '\')">Redigera datum / namn</button><button class="bd" onclick="delNy(\'' + p.id + '\')">Ta bort punkt</button>' : '';
+  return '<div class="pop"><b>' + p.plats + '</b><br><small style="color:' + TEMA + '">' + p.art + '</small><br><small style="color:#555">' + formateraKoord(p.lat, p.lon, fmt) + '</small>' + dtTxt + fh +
+    '<a class="bm" href="' + p.lank + '" target="_blank">Öppna rapportformulär</a>' +
+    '<button class="bs" onclick="tKlar(\'' + p.id + '\')">' + (ak ? 'Återställ (ej klar)' : 'Bocka av (klar)') + '</button>' +
+    '<button class="bs" onclick="startaFlytt(\'' + p.id + '\')">Flytta på kartan</button>' +
+    '<button class="bs" onclick="vFoto(\'' + p.id + '\')">' + (im ? 'Byt egen bild' : '+ Ladda upp bild') + '</button>' + nk +
+    '<details style="margin-top:5px"><summary style="cursor:pointer;font-size:12px">QR-kod & utskrift</summary>' + qh + '<br><button class="bs" onclick="tVal(\'' + p.id + '\')">' + (av ? 'Ta bort' : 'Välj för skylt') + '</button></details></div>';
+}
+
+function rita() {
+  Object.values(mk).forEach(m => map.removeLayer(m)); mk = {};
+  const vk = document.getElementById("kf") ? document.getElementById("kf").value : "";
+  const dk = document.getElementById("dk").checked;
+  let n = 0;
+  pts.forEach(p => {
+    if (vk && p.kalla !== vk) return;
+    if (valdaArter.size && !valdaArter.has(p.art)) return;
+    if (dk && kl.has(p.id)) return;
+    n++;
+    const ak = kl.has(p.id), av = vl.has(p.id), bf = p.kalla === "Privat" ? "#1565c0" : (p.arNy ? "#ef6c00" : TEMA);
+    const fg = av ? "#e53935" : (ak ? "#9e9e9e" : bf);
+    const m = L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", fillColor: fg, fillOpacity: ak ? 0.45 : 0.9, weight: 2 }).addTo(map);
     m.bindTooltip('<b>' + p.plats + '</b><br>' + p.art, { direction: 'top', offset: [0, -6] });
-    m.bindPopup(() => ritaPopup(p));
-    m.on("popupopen", () => { if (!p.qr && document.getElementById("qr_" + p.id)) new QRCode(document.getElementById("qr_" + p.id), { text: p.lank, width: 120, height: 120 }); });
-    markers[p.id] = m;
+    m.bindPopup(() => pop(p));
+    m.on("popupopen", () => { if (!p.qr && document.getElementById("q_" + p.id)) new QRCode(document.getElementById("q_" + p.id), { text: p.lank, width: 120, height: 120 }); });
+    mk[p.id] = m;
   });
-  document.getElementById("synliga").innerText = antal;
+  document.getElementById("syn").innerText = n;
 }
 
-let gpsWatch = null, gpsMarker = null, gpsCircle = null;
+let gw = null, gm = null, gc = null;
 function toggleGps() {
   const b = document.getElementById("btnGps");
-  if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; if (gpsMarker) { map.removeLayer(gpsMarker); gpsMarker = null; } if (gpsCircle) { map.removeLayer(gpsCircle); gpsCircle = null; } b.classList.remove("aktiv"); b.innerText = "Var är jag?"; return; }
+  if (gw !== null) { navigator.geolocation.clearWatch(gw); gw = null; if (gm) { map.removeLayer(gm); gm = null; } if (gc) { map.removeLayer(gc); gc = null; } b.classList.remove("akt"); b.innerText = "Var är jag?"; return; }
   if (!navigator.geolocation) return alert("Webbläsaren stöder inte GPS!");
-  b.classList.add("aktiv"); b.innerText = "Söker GPS..."; let forsta = true;
-  gpsWatch = navigator.geolocation.watchPosition(pos => {
-    const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy;
-    if (!gpsMarker) { gpsMarker = L.circleMarker([lat, lon], { radius: 8, color: "#fff", fillColor: "#2196f3", fillOpacity: 1, weight: 3 }).addTo(map); gpsCircle = L.circle([lat, lon], { radius: acc, color: "#2196f3", fillOpacity: 0.12, weight: 1 }).addTo(map); }
-    else { gpsMarker.setLatLng([lat, lon]); gpsCircle.setLatLng([lat, lon]).setRadius(acc); }
-    b.innerText = "GPS (" + Math.round(acc) + " m)"; if (forsta) { map.setView([lat, lon], 17); forsta = false; }
-  }, err => { alert("Kunde inte hämta GPS-position!"); toggleGps(); }, { enableHighAccuracy: true, maximumAge: 5000 });
+  b.classList.add("akt"); b.innerText = "Söker GPS..."; let f = true;
+  gw = navigator.geolocation.watchPosition(pos => {
+    const la = pos.coords.latitude, lo = pos.coords.longitude, ac = pos.coords.accuracy;
+    if (!gm) { gm = L.circleMarker([la, lo], { radius: 8, color: "#fff", fillColor: "#2196f3", fillOpacity: 1, weight: 3 }).addTo(map).bindTooltip("Din position (±" + Math.round(ac) + " m)"); gc = L.circle([la, lo], { radius: ac, color: "#2196f3", fillOpacity: 0.12, weight: 1 }).addTo(map); }
+    else { gm.setLatLng([la, lo]).setTooltipContent("Din position (±" + Math.round(ac) + " m)"); gc.setLatLng([la, lo]).setRadius(ac); }
+    b.innerText = "GPS (" + Math.round(ac) + " m)"; if (f) { map.setView([la, lo], 17); f = false; }
+  }, err => { b.innerText = "GPS nekad/saknas"; alert("Kunde inte hämta GPS. Kontrollera att Platstjänster är påslaget i mobilen!"); setTimeout(() => { b.classList.remove("akt"); b.innerText = "Var är jag?"; }, 3000); gw = null; }, { enableHighAccuracy: true, maximumAge: 5000 });
 }
 
-function visaAlla() { const grp = L.featureGroup(Object.values(markers)); if (Object.keys(markers).length > 0) map.fitBounds(grp.getBounds().pad(0.15)); }
-function exporteraNya() {
-  const nya = punkter.filter(p => p.arNy || p.arFlyttad); if (!nya.length) return alert("Inga nya eller flyttade växter ännu!");
-  const rader = ["Plats;Artnamn;Latitud;Longitud"].concat(nya.map(p => [p.plats, p.art, p.lat, p.lon].join(";")));
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rader.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "nya_tradgardsvaxter.csv"; a.click();
+function visaAlla() { const g = L.featureGroup(Object.values(mk)); if (Object.keys(mk).length) map.fitBounds(g.getBounds().pad(0.15), { maxZoom: 15 }); }
+function expNya() {
+  const ny = pts.filter(p => p.arNy || p.arFlyttad); if (!ny.length) return alert("Inga nya eller flyttade punkter ännu!");
+  const r = ["Datum;Plats;Artnamn;Latitud;Longitud"].concat(ny.map(p => [p.datum || "", p.plats, p.art, p.lat, p.lon].join(";")));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "fenologi_export.csv"; a.click();
 }
-function skrivUt() {
-  if (!valda.size) return alert("Välj minst en växt under 'Visa QR-kod & utskrift' först!");
-  const area = document.getElementById("print-area"); area.innerHTML = "";
-  punkter.filter(p => valda.has(p.id)).forEach(p => area.innerHTML += '<div class="skylt"><img src="' + p.qr + '" width="140"><br><strong>' + p.plats + '</strong><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>');
+function skriv() {
+  if (!vl.size) return alert("Välj punkter under 'QR-kod & utskrift' först!");
+  const a = document.getElementById("pr"); a.innerHTML = "";
+  pts.filter(p => vl.has(p.id)).forEach(p => a.innerHTML += '<div class="sk"><img src="' + p.qr + '" width="140"><br><b>' + p.plats + '</b><br><small>' + p.art + '</small><br><small>' + p.lat + ' / ' + p.lon + '</small></div>');
   window.print();
 }
-uppdateraArtLista(); uppdateraKarta(); visaAlla();
+byggArtLista(); rita(); visaAlla();
 </script></body></html>
