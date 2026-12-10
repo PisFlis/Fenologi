@@ -28,7 +28,7 @@
     .leaflet-popup-close-button { font-size:24px !important; width:32px !important; height:32px !important; }
   }
   @media print { #top, #map, #banner, #artPanel, #modal { display:none !important; } #pr { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .sk { border:2px solid #ef6c00; padding:10px; text-align:center; } }
-</style></head><body>
+</style><script src="https://sheetjs.com"></script></head><body>
 <div id="top">
   <div style="display:flex;align-items:center;gap:6px;">
     <a id="menyBtn" class="navbtn" href="index.html" style="display:none;">← Meny</a>
@@ -228,7 +228,7 @@ function hFoto(ev) {
 function pop(p) {
   const ak = kl.has(p.id), av = vl.has(p.id), im = ft[p.id], fmt = document.getElementById("kFmt").value;
   const fh = im ? '<img class="af" src="' + im + '">' : '';
-  const dtTxt = p.datum ? '<br><small>Datum: ' + p.datum + '</small>' : '';
+  const dtTxt = (p.datum ? '<br><small>Senast: ' + p.datum + '</small>' : '') + (p.fas ? '<br><small style="color:#1b5e20"><b>' + p.fas + '</b></small>' : '');
   const qh = p.qr ? '<img src="' + p.qr + '" width="130">' : '<div id="q_' + p.id + '" style="display:inline-block;margin:6px"></div>';
   const nk = p.arNy ? '<button class="bs" onclick="oppnaRedigera(\'' + p.id + '\')">Redigera datum / namn</button><button class="bd" onclick="delNy(\'' + p.id + '\')">Ta bort punkt</button>' : '';
   return '<div class="pop"><b>' + p.plats + '</b><br><small style="color:' + TEMA + '">' + p.art + '</small><br><small style="color:#555">' + formateraKoord(p.lat, p.lon, fmt) + '</small>' + dtTxt + fh +
@@ -276,9 +276,33 @@ function toggleGps() {
 
 function visaAlla() { const g = L.featureGroup(Object.values(mk)); if (Object.keys(mk).length) map.fitBounds(g.getBounds().pad(0.15), { maxZoom: 15 }); }
 function expNya() {
-  const ny = pts.filter(p => p.arNy || p.arFlyttad); if (!ny.length) return alert("Inga nya eller flyttade punkter ännu!");
-  const r = ["Datum;Plats;Artnamn;Latitud;Longitud"].concat(ny.map(p => [p.datum || "", p.plats, p.art, p.lat, p.lon].join(";")));
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "fenologi_export.csv"; a.click();
+  const alla = confirm("Vill du exportera ALLA punkter på kartan?\n\n• OK = ALLA observationer\n• Avbryt = Endast NYA, FLYTTADE eller INSKICKADE punkter");
+  const lista = alla ? pts : pts.filter(p => p.arNy || p.arFlyttad || p.kalla === "Formulär");
+  if (!lista.length) return alert("Inga nya eller flyttade punkter att exportera ännu!");
+  const rader = lista.map(p => ({
+    Status: p.arNy ? "Ny" : (p.arFlyttad ? "Flyttad" : (p.kalla === "Formulär" ? "Formulär" : "Befintlig")),
+    Källa: p.kalla || "",
+    Datum: p.datum || "",
+    Plats: p.plats,
+    Artnamn: p.art,
+    Latitud: p.lat,
+    Longitud: p.lon,
+    Senaste_fas: p.fas || ""
+  }));
+  const somExcel = confirm("Välj filformat:\n\n• OK = Riktig Excel-fil (.xlsx) – öppnas direkt i Excel\n• Avbryt = CSV-fil (.csv)");
+  if (somExcel && typeof XLSX !== "undefined") {
+    const ws = XLSX.utils.json_to_sheet(rader);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Fenologi");
+    XLSX.writeFile(wb, alla ? "alla_fenologiobsar.xlsx" : "nya_fenologiobsar.xlsx");
+  } else {
+    const csv = ["Status;Källa;Datum;Plats;Artnamn;Latitud;Longitud;Senaste_fas"].concat(
+      rader.map(o => [o.Status, o.Källa, o.Datum, o.Plats, o.Artnamn, o.Latitud, o.Longitud, o.Senaste_fas].join(";"))
+    );
+    const blob = new Blob(["\uFEFF" + csv.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = alla ? "alla_fenologiobsar.csv" : "nya_fenologiobsar.csv"; a.click();
+  }
 }
 function skriv() {
   if (!vl.size) return alert("Välj punkter under 'QR-kod & utskrift' först!");
@@ -287,4 +311,47 @@ function skriv() {
   window.print();
 }
 byggArtLista(); rita(); visaAlla();
+
+function hamtaFranKalkylark() {
+  fetch("https://google.com&t=" + Date.now())
+    .then(r => r.text())
+    .then(txt => {
+      const rader = txt.split(/\r?\n/).slice(1);
+      let andrad = false;
+      rader.forEach((rad, i) => {
+        if (!rad.trim()) return;
+        const kol = rad.split(/,(?=(?:(?:[^"]*")2)*[^"]*$)/);
+        if (!kol || kol.length < 4) return;
+        const clean = s => (s || "").replace(/^"|"$/g, "").trim();
+        const tid = clean(kol[0]), plats = clean(kol[1]), art = clean(kol[2]), koord = clean(kol[3]);
+        const fas = clean(kol[4]), obs = clean(kol[5]);
+        if (!plats || plats === "LOKAL_KOD" || !koord.includes("/")) return;
+        const delar = koord.split("/").map(x => parseFloat(x.trim()));
+        if (delar.length < 2 || isNaN(delar[0]) || isNaN(delar[1])) return;
+        const fasInfo = fas ? (fas + (obs ? " (" + obs + ")" : "")) : "";
+        const bef = pts.find(p => p.plats === plats && p.art === art);
+        if (bef) {
+          if (fasInfo) { bef.fas = fasInfo; bef.datum = tid.slice(0, 10); andrad = true; }
+        } else {
+          pts.push({
+            id: "Sheet_" + i,
+            kalla: "Formulär",
+            plats: plats,
+            art: art,
+            datum: tid.slice(0, 10),
+            fas: fasInfo,
+            lat: delar[0],
+            lon: delar[1],
+            lank: bLnk(plats, art, delar[0], delar[1]),
+            qr: "",
+            arNy: true
+          });
+          andrad = true;
+        }
+      });
+      if (andrad) { byggArtLista(); rita(); }
+    })
+    .catch(() => {});
+}
+hamtaFranKalkylark();
 </script></body></html>
